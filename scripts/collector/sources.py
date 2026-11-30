@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Sequence
 from datetime import datetime
 import json
+import logging
 from pathlib import Path
 import re
+import time
 import tomllib
 from typing import Any, Callable
 from urllib.parse import quote, urlencode
@@ -34,9 +37,28 @@ LANGUAGE_FILENAMES = {"Dockerfile": "Dockerfile", "Makefile": "Makefile"}
 VENDORED = {"node_modules", "vendor", "dist", "build", ".next", "coverage"}
 
 
-def collect_open_source(username: str, client: GitHubClient, exclusions: list[str] = ()) -> dict[str, Any]:
-    """Count every public merged pull request by the user. Repositories owned by others are listed
-    separately because they also drive the Collaborations rows."""
+class _InconsistentPRSearch(CollectionError):
+    """The search index did not supply a complete, consistent set of pages."""
+
+
+def collect_open_source(username: str, client: GitHubClient, exclusions: Sequence[str] = ()) -> dict[str, Any]:
+    """Count public merged PRs, restarting only this search if its pages disagree."""
+    # Different page boundaries avoid repeating the same inconsistent page responses.
+    page_sizes = (100, 50, 40)
+    for attempt, page_size in enumerate(page_sizes, start=1):
+        try:
+            return _collect_open_source_once(username, client, exclusions, page_size)
+        except _InconsistentPRSearch as error:
+            if attempt == len(page_sizes):
+                raise
+            delay = 5 * attempt
+            logging.warning("%s. Restarting PR search in %s seconds (attempt %s/%s).",
+                            error, delay, attempt + 1, len(page_sizes))
+            time.sleep(delay)
+
+
+def _collect_open_source_once(username: str, client: GitHubClient, exclusions: Sequence[str],
+                              page_size: int) -> dict[str, Any]:
     query = " ".join([f"is:pr author:{username} is:merged is:public", *(f"-repo:{name}" for name in exclusions)])
     external_query = " ".join([f"is:pr author:{username} is:merged -user:{username} is:public",
                                *(f"-repo:{name}" for name in exclusions)])
@@ -48,17 +70,19 @@ def collect_open_source(username: str, client: GitHubClient, exclusions: list[st
     expected: int | None = None
     page = 1
     while True:
-        params = urlencode({"q": query, "sort": "updated", "order": "desc", "per_page": 100, "page": page})
-        result, _ = client.get("/search/issues?" + params)
+        params = urlencode({"q": query, "sort": "updated", "order": "desc", "per_page": page_size, "page": page})
+        result, headers = client.get("/search/issues?" + params)
+        if result.get("incomplete_results") is True:
+            raise _InconsistentPRSearch(f"GitHub marked PR search page {page} incomplete")
         if result.get("incomplete_results") is not False:
-            raise CollectionError("GitHub open-source PR search returned incomplete results")
+            raise CollectionError("GitHub open-source PR search returned no valid completion flag")
         total = result.get("total_count")
         if isinstance(total, bool) or not isinstance(total, int) or total < 0:
             raise CollectionError("GitHub open-source PR search returned no valid total")
         if expected is None:
             expected = total
         elif expected != total:
-            raise CollectionError("Open-source PR search changed while paging; retry the refresh")
+            raise _InconsistentPRSearch(f"PR search total changed from {expected} to {total} on page {page}")
         if total > 1000:
             raise CollectionError("Open-source PR search exceeds GitHub's 1,000-result limit; partition the query before refreshing")
         items = result.get("items")
@@ -75,7 +99,7 @@ def collect_open_source(username: str, client: GitHubClient, exclusions: list[st
             if repository.lower() in excluded:
                 raise CollectionError(f"Open-source search ignored the exclusion for {repository}")
             if url in seen_urls:
-                raise CollectionError("Open-source search duplicated a pull request; retry the refresh")
+                raise _InconsistentPRSearch(f"PR search repeated {url} on page {page}")
             try:
                 merged_at = parse_datetime((item.get("pull_request") or {}).get("merged_at"))
             except (TypeError, AttributeError, ValueError) as error:
@@ -88,8 +112,10 @@ def collect_open_source(username: str, client: GitHubClient, exclusions: list[st
                                "number": item["number"], "updated_at": item.get("updated_at")})
         if len(seen_urls) == expected:
             break
-        if not items or len(seen_urls) > expected:
-            raise CollectionError("Open-source PR search pagination did not match its reported total")
+        short_last_page = len(items) < page_size and 'rel="next"' not in headers.get("link", "")
+        if not items or short_last_page or len(seen_urls) > expected:
+            raise _InconsistentPRSearch(
+                f"PR search returned {len(seen_urls)} distinct PRs through page {page}, expected {expected}")
         page += 1
     rows = [{"name": name, "merged_prs": count, "url": f"https://github.com/{name}", "merged_at": sorted(merged_dates[name])}
             for name, count in sorted(repositories.items(), key=lambda pair: (-pair[1], pair[0]))]

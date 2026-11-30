@@ -307,6 +307,9 @@ class CollectionTests(unittest.TestCase):
 
 
 class OpenSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.sleep = self.enterContext(patch("collector.sources.time.sleep"))
+
     @staticmethod
     def item(number, repository="other/project"):
         return {"repository_url": f"https://api.github.com/repos/{repository}",
@@ -366,6 +369,82 @@ class OpenSourceTests(unittest.TestCase):
             client.get = lambda path, response=response: (response, {})
             with self.subTest(response=response), self.assertRaises(activity.CollectionError):
                 activity.collect_open_source("Haoming9527", client)
+
+    @staticmethod
+    def search_result(items, total=None, incomplete=False):
+        return {"total_count": len(items) if total is None else total,
+                "incomplete_results": incomplete, "items": items}
+
+    def scripted_search(self, responses):
+        client, calls = activity.GitHubClient(), []
+        responses = iter(responses)
+        def get(path):
+            query = parse_qs(urlsplit(path).query)
+            calls.append((int(query["page"][0]), int(query["per_page"][0])))
+            response = next(responses)
+            return response if isinstance(response, tuple) else (response, {})
+        client.get = get
+        return client, calls
+
+    def test_unstable_search_restarts_with_fresh_accumulators(self):
+        stale = [self.item(i, "stale/project") for i in range(1, 101)]
+        cases = [self.search_result([], total=101), self.search_result([stale[0]], total=101),
+                 self.search_result([self.item(101)], total=102),
+                 self.search_result([self.item(101)], total=101, incomplete=True)]
+        for bad_page in cases:
+            with self.subTest(response=bad_page):
+                fresh = [stale[0], self.item(2, "Haoming9527/app")]
+                client, calls = self.scripted_search([
+                    self.search_result(stale, total=101), bad_page, self.search_result(fresh)])
+                result = activity.collect_open_source("Haoming9527", client)
+                self.assertEqual(calls, [(1, 100), (2, 100), (1, 50)])
+                self.assertEqual(result["total_merged_prs"], 2)
+                self.assertEqual(result["external_merged_prs"], 1)
+                self.assertEqual(result["repository_count"], 1)
+                self.assertEqual(result["repositories"][0]["merged_prs"], 1)
+                self.assertEqual(result["repositories"][0]["merged_at"], [fresh[0]["pull_request"]["merged_at"]])
+                self.assertEqual([row["name"] for row in result["owned_repositories"]], ["Haoming9527/app"])
+                self.assertEqual([row["url"] for row in result["recent"]], [item["html_url"] for item in fresh])
+
+    def test_search_retry_budget_allows_recovery_but_rejects_persistent_shortfalls(self):
+        bad = self.search_result([self.item(1)], total=2)
+        good = self.search_result([self.item(2)])
+        for recovery in (True, False):
+            with self.subTest(recovery=recovery):
+                self.sleep.reset_mock()
+                client, calls = self.scripted_search([bad, bad, good if recovery else bad])
+                if recovery:
+                    result = activity.collect_open_source("Haoming9527", client)
+                    self.assertEqual([row["number"] for row in result["recent"]], [2])
+                else:
+                    with self.assertRaises(activity.CollectionError):
+                        activity.collect_open_source("Haoming9527", client)
+                self.assertEqual(calls, [(1, 100), (1, 50), (1, 40)])
+                self.assertEqual(self.sleep.call_count, 2)
+
+    def test_short_intermediate_page_with_next_link_does_not_restart(self):
+        client, calls = self.scripted_search([
+            (self.search_result([self.item(1)], total=2),
+             {"link": '<https://api.github.com/search/issues?page=2>; rel="next"'}),
+            self.search_result([self.item(2)], total=2)])
+        result = activity.collect_open_source("Haoming9527", client)
+        self.assertEqual(calls, [(1, 100), (2, 100)])
+        self.assertEqual(result["total_merged_prs"], 2)
+        self.sleep.assert_not_called()
+
+    def test_malformed_search_data_is_not_retried(self):
+        responses = [self.search_result([dict(self.item(1), pull_request={})]),
+                     self.search_result([dict(self.item(1), html_url="https://example.com/pull/1")]),
+                     self.search_result([], total=1001), self.search_result([], total=True),
+                     dict(self.search_result([]), items=None)]
+        for response in responses:
+            with self.subTest(response=response):
+                self.sleep.reset_mock()
+                client, calls = self.scripted_search([response])
+                with self.assertRaises(activity.CollectionError):
+                    activity.collect_open_source("Haoming9527", client)
+                self.assertEqual(calls, [(1, 100)])
+                self.sleep.assert_not_called()
 
 
 if __name__ == "__main__":
