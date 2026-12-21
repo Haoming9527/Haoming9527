@@ -1,6 +1,6 @@
 """Fetch an auditable, complete public commit tape for the market board.
 
-Only Python's standard library is required. A failed API request leaves the last
+Only Python's standard library is required. A failed required request leaves the last
 successful output untouched. GITHUB_TOKEN is optional, but strongly recommended
 because GitHub's unauthenticated API allowance is small.
 
@@ -20,7 +20,8 @@ from collector.github import (
     STAR_ACCEPT, UTC, CollectionError, GitHubClient, NotFound, ReplayClient, Unavailable, parse_datetime,
 )
 from collector.snapshot import build_weeks, collect, load_previous, validate_config, write_snapshot
-from collector.sources import collect_open_source, collect_stars, detect_stack, fetch_logo, resolve_logos
+from collector.sources import collect_open_source, collect_stars, fetch_logo, resolve_logos
+from collector.stack import detect_stack
 
 __all__ = [
     "STAR_ACCEPT", "CollectionError", "GitHubClient", "NotFound", "ReplayClient", "Unavailable", "build_weeks", "collect",
@@ -48,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     except (CollectionError, OSError, ValueError) as error:
         print(f"Activity refresh failed; previous snapshot preserved: {error}", file=sys.stderr)
         return 1
+    for warning in snapshot["warnings"]:
+        print(f"::warning::{warning}" if os.getenv("GITHUB_ACTIONS") else f"Warning: {warning}", file=sys.stderr)
     coverage = snapshot["coverage"]
     print(f"Wrote {args.output}: {len(snapshot['commits'])} commits across {coverage['repository_count']} "
           f"public repositories ({coverage['reused_repositories']} unchanged); {coverage['api_requests']} API requests.")

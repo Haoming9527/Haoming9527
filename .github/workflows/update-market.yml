@@ -78,9 +78,11 @@ jobs:
         env:
           PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          digest=$(LC_ALL=C sha256sum assets/gen/*.svg views/*.md | sha256sum | cut -d' ' -f1)
+          # Cache retries, recoveries and removals can leave every visible number unchanged.
+          jq -c '{repositories, stars: [.stars.repositories[].name]}' data/activity.json > repository-cache.json
+          digest=$(LC_ALL=C sha256sum assets/gen/*.svg views/*.md repository-cache.json | sha256sum | cut -d' ' -f1)
           if [ -f previous-digest.txt ] && [ "$digest" = "$(cat previous-digest.txt)" ]; then
-            echo 'Widgets unchanged.'
+            echo 'Widgets and repository cache unchanged.'
             exit 0
           fi
           site=$(mktemp -d)

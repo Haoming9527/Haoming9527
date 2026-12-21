@@ -1,17 +1,14 @@
-"""Individual data sources: merged pull requests, stargazers, languages, tool detection and logos."""
+"""Individual data sources: merged pull requests, stargazers, languages and logos."""
 from __future__ import annotations
 
-import base64
 from collections.abc import Sequence
 from datetime import datetime
-import json
 import logging
 from pathlib import Path
 import re
 import time
-import tomllib
 from typing import Any, Callable
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import catalog
@@ -32,9 +29,6 @@ LANGUAGE_EXTENSIONS = {
 
 
 LANGUAGE_FILENAMES = {"Dockerfile": "Dockerfile", "Makefile": "Makefile"}
-
-
-VENDORED = {"node_modules", "vendor", "dist", "build", ".next", "coverage"}
 
 
 class _InconsistentPRSearch(CollectionError):
@@ -197,61 +191,9 @@ def file_language(filename: str) -> str | None:
     name = filename.rsplit("/", 1)[-1]
     if name in LANGUAGE_FILENAMES:
         return LANGUAGE_FILENAMES[name]
-    if any(part in VENDORED for part in filename.split("/")) or name.endswith((".min.js", ".min.css")):
+    if not catalog.IGNORED_DIRECTORIES.isdisjoint(filename.split("/")) or name.endswith((".min.js", ".min.css")):
         return None
     return LANGUAGE_EXTENSIONS.get(Path(name).suffix.lower())
-
-
-def package_names(base: str, text: str) -> tuple[str, set[str]]:
-    """Dependency names declared by one manifest, keyed by ecosystem."""
-    def python_name(spec: str) -> str:
-        match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", spec)
-        return match.group(1).lower().replace("_", "-") if match else ""
-    try:
-        if base == "package.json":
-            manifest = json.loads(text)
-            return "npm", {name for field in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
-                           for name in (manifest.get(field) or {})}
-        if base.startswith("requirements"):
-            return "python", {python_name(line) for line in text.splitlines() if line.strip() and not line.lstrip().startswith(("#", "-"))}
-        if base in ("pyproject.toml", "Pipfile", "Cargo.toml"):
-            data = tomllib.loads(text)
-            if base == "Cargo.toml":
-                return "cargo", set(data.get("dependencies", {})) | set(data.get("dev-dependencies", {}))
-            project = data.get("project", {})
-            specs = list(project.get("dependencies", [])) + [spec for group in project.get("optional-dependencies", {}).values() for spec in group]
-            names = {python_name(spec) for spec in specs} | set(data.get("packages", {})) | set(data.get("dev-packages", {}))
-            names |= set(data.get("tool", {}).get("poetry", {}).get("dependencies", {}))
-            return "python", {name.lower().replace("_", "-") for name in names}
-    except (ValueError, TypeError, AttributeError, tomllib.TOMLDecodeError):
-        pass
-    return "", set()
-
-
-def detect_stack(repository: str, branch: str, client: GitHubClient) -> list[str]:
-    """Name the tools a repository uses, from its manifests, container files and layout."""
-    tree, _ = client.get(f"/repos/{repository}/git/trees/{quote(branch, safe='')}?recursive=1")
-    paths = [item.get("path", "") for item in tree.get("tree", []) if item.get("type") == "blob"]
-    paths = [path for path in paths if not set(path.split("/")) & VENDORED]
-    facts: dict[str, Any] = {"npm": set(), "python": set(), "cargo": set(), "go": "", "maven": "", "text": "",
-                             "files": {path.rsplit("/", 1)[-1] for path in paths}, "paths": paths}
-    for path in [path for path in paths if path.rsplit("/", 1)[-1] in catalog.MANIFESTS][:24]:
-        body, _ = client.get(f"/repos/{repository}/contents/{quote(path)}?{urlencode({'ref': branch})}")
-        try:
-            text = base64.b64decode(body.get("content", "")).decode("utf-8", "replace")
-        except (ValueError, TypeError) as error:
-            raise CollectionError(f"Unreadable manifest {repository}/{path}") from error
-        base = path.rsplit("/", 1)[-1]
-        ecosystem, names = package_names(base, text)
-        if ecosystem:
-            facts[ecosystem] |= names
-        elif base == "go.mod":
-            facts["go"] += text
-        elif base in ("pom.xml", "build.gradle", "build.gradle.kts"):
-            facts["maven"] += text
-        elif base not in ("package.json", "pyproject.toml", "Pipfile", "Cargo.toml") and not base.startswith("requirements"):
-            facts["text"] += text.lower() + "\n"
-    return sorted(name for name, rules in catalog.TOOLS.items() if catalog.tool_matches(rules, facts))
 
 
 def fetch_logo(url: str) -> str | None:
@@ -311,6 +253,6 @@ def commit_detail(repository: str, sha: str, committed_at: datetime, client: Git
             row[0] += int(changed.get("additions") or 0)
             row[1] += int(changed.get("deletions") or 0)
     # GitHub lists at most 300 files per commit response; the rest stays unattributed.
-    return {"sha": sha, "repository": repository, "timestamp": iso(committed_at),
+    return {"sha": sha, "timestamp": iso(committed_at),
             "additions": additions, "deletions": deletions, "languages": languages,
-            "files_truncated": len(files) >= 300, "url": f"https://github.com/{repository}/commit/{sha}"}
+            "files_truncated": len(files) >= 300}

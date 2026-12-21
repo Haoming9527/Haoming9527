@@ -48,6 +48,10 @@ class GitHubClient:
         self.token = token
         self.requests = 0
 
+    def file_at(self, contents: str, blob: str | None) -> dict:
+        """Prefer the immutable blob in the scanned tree over a moving branch."""
+        return self.get(blob or contents)[0]
+
     def get(self, path_or_url: str, accept: str | None = None) -> tuple[Any, dict[str, str]]:
         url = path_or_url if path_or_url.startswith("https://") else API_ROOT + path_or_url
         # Never forward an authorization token to a foreign pagination host.
@@ -116,6 +120,12 @@ class ReplayClient(GitHubClient):
     def __init__(self, responses: dict[str, Any]):
         super().__init__()
         self.responses = responses
+
+    def file_at(self, contents: str, blob: str | None) -> dict:
+        # Older recordings saved Contents responses even when the tree included SHAs.
+        if blob and blob not in self.responses and API_ROOT + blob not in self.responses:
+            blob = None
+        return super().file_at(contents, blob)
 
     def get(self, path_or_url: str, accept: str | None = None) -> tuple[Any, dict[str, str]]:
         path = path_or_url.removeprefix(API_ROOT)

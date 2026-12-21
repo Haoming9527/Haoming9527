@@ -130,12 +130,17 @@ TOOLS = {
     "XRPL": {"npm": ["xrpl"], "python": ["xrpl-py"]},
 }
 
+# Skip vendored dependencies and build output in language and tool detection.
+IGNORED_DIRECTORIES = {"node_modules", "vendor", "dist", "build", ".next", "coverage"}
+
 # Manifests the collector reads to learn which packages a repository depends on.
 MANIFESTS = ("package.json", "go.mod", "requirements.txt", "requirements-dev.txt", "pyproject.toml", "Pipfile",
              "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts", "Dockerfile", "docker-compose.yml",
              "docker-compose.yaml", "compose.yml", "compose.yaml")
 
-RULES_VERSION = hashlib.sha256(json.dumps([TOOLS, MANIFESTS], sort_keys=True).encode()).hexdigest()[:12]
+RULES_VERSION = hashlib.sha256(
+    json.dumps([TOOLS, MANIFESTS, sorted(IGNORED_DIRECTORIES)], sort_keys=True).encode()
+).hexdigest()[:12]
 
 
 def tool_matches(rules: dict, facts: dict) -> bool:

@@ -28,7 +28,11 @@ def owned(name, private=False, fork=False):
 
 
 class FakeClient(activity.GitHubClient):
-    def __init__(self, summaries=None, stats=None, private=False, files=None, stars=2, repos=None):
+    tree_sha = "b" * 40
+    blob_sha = "c" * 40
+    oversized_blob_sha = "0" * 40
+
+    def __init__(self, summaries=None, stats=None, private=False, files=None, stars=2, repos=None, missing=()):
         super().__init__()
         self.summaries = summaries if summaries is not None else [commit()]
         self.stats = stats if stats is not None else {"additions": 20, "deletions": 7}
@@ -37,10 +41,14 @@ class FakeClient(activity.GitHubClient):
         self.stars = stars
         self.repos = repos if repos is not None else [owned("example")]
         self.paths = []
+        self.missing = missing
+        self.package = PACKAGE
 
     def get(self, path, accept=None):
         self.requests += 1
         self.paths.append(path)
+        if path in self.missing:
+            raise activity.NotFound(f"HTTP 404 for {path}")
         if path.startswith("/users/Haoming9527/repos?"):
             return [dict(repo, stargazers_count=self.stars) for repo in self.repos], {}
         if path.startswith("/search/issues?"):
@@ -51,11 +59,16 @@ class FakeClient(activity.GitHubClient):
             return {"stats": self.stats, "files": self.files}, {}
         if path.endswith("/languages"):
             return {"TypeScript": 300, "CSS": 100}, {}
+        if "/branches/" in path:
+            return {"commit": {"sha": "d" * 40, "commit": {"tree": {"sha": self.tree_sha}}}}, {}
         if "/git/trees/" in path:
-            return {"tree": [{"path": "package.json", "type": "blob"}, {"path": "api/Dockerfile", "type": "blob"},
+            return {"tree": [{"path": "package.json", "type": "blob", "sha": self.blob_sha},
+                             {"path": "large/package.json", "type": "blob", "size": 1024 * 1024 + 1,
+                              "sha": self.oversized_blob_sha},
+                             {"path": "api/Dockerfile", "type": "blob"},
                              {"path": "node_modules/x/package.json", "type": "blob"}]}, {}
-        if "/contents/" in path:
-            return {"content": PACKAGE}, {}
+        if "/contents/" in path or path.endswith(f"/git/blobs/{self.blob_sha}"):
+            return {"content": self.package}, {}
         if "/stargazers?" in path:
             self.star_accept = accept
             return [{"starred_at": f"2026-10-0{1 + i}T03:00:00Z"} for i in range(self.stars)], {}
@@ -124,6 +137,16 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(snapshot["coverage"]["excluded"]["duplicate_commits"], 1)
         self.assertEqual(sum("/commits/" in path for path in client.paths), 1)
 
+    def test_shared_commit_uses_a_still_public_repository_when_the_first_disappears(self):
+        first = activity.collect(CONFIG, FakeClient(repos=[owned("alpha"), owned("beta")]), NOW)
+        client = FakeClient(repos=[owned("alpha", private=True), owned("beta")])
+        refreshed = activity.collect(CONFIG, client, NOW, previous=first)
+        self.assertNotIn("Haoming9527/alpha", json.dumps(refreshed))
+        self.assertEqual(refreshed["commits"][0]["repository"], "Haoming9527/beta")
+        self.assertIn("/beta/commit/", refreshed["commits"][0]["url"])
+        self.assertFalse(any("/commits" in path for path in client.paths))
+        self.assertEqual(first["commits"][0]["repository"], "Haoming9527/alpha")
+
     def test_missing_stats_or_private_repository_fails(self):
         for client in (FakeClient(stats={}), FakeClient(private=True)):
             with self.subTest(client=client), self.assertRaises(activity.CollectionError):
@@ -169,6 +192,8 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(snapshot["stars"]["total"], 2)
         self.assertEqual(snapshot["stars"]["repositories"][0]["starred_on"], {"2026-10-01": 1, "2026-10-02": 1})
         self.assertEqual(client.star_accept, activity.STAR_ACCEPT)
+        self.assertFalse(any("/branches/" in path for path in client.paths))
+        self.assertFalse(any(path.endswith(client.oversized_blob_sha) for path in client.paths))
 
     def test_unchanged_repository_reuses_previous_snapshot(self):
         first = activity.collect(CONFIG, FakeClient(), NOW)
@@ -177,7 +202,7 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(second["coverage"]["reused_repositories"], 1)
         self.assertEqual(second["commits"], first["commits"])
         self.assertFalse([path for path in client.paths
-                          if any(part in path for part in ("/commits", "/languages", "/git/trees", "/stargazers"))])
+                          if any(part in path for part in ("/commits", "/languages", "/git/", "/branches/", "/stargazers"))])
 
     def test_new_stars_only_read_the_newest_page(self):
         first = activity.collect(CONFIG, FakeClient(stars=2), NOW)
@@ -207,12 +232,12 @@ class CollectionTests(unittest.TestCase):
         client = FakeClient(repos=[owned("example"), owned("Haoming9527"), owned("forked", fork=True),
                                    owned("skip"), owned("secret", private=True)])
         result = activity.collect(dict(CONFIG, activity_exclusions=["Haoming9527/skip"]), client, NOW)
+        self.assertEqual(sum(path.startswith("/users/Haoming9527/repos?") for path in client.paths), 1)
         self.assertEqual(len(result["repositories"]), 1)
         self.assertEqual({r["name"] for r in result["stars"]["repositories"]},
                          {"Haoming9527/example", "Haoming9527/Haoming9527", "Haoming9527/forked", "Haoming9527/skip"})
 
     def test_private_or_deleted_collaborator_projects_leave_no_cached_stars(self):
-        from collector.snapshot import star_repositories
         class AccessClient(FakeClient):
             def get(self, path, accept=None):
                 if path == "/repos/team/private":
@@ -220,8 +245,9 @@ class CollectionTests(unittest.TestCase):
                 if path == "/repos/team/deleted":
                     raise activity.NotFound("HTTP 404")
                 return super().get(path, accept)
-        self.assertEqual(star_repositories(dict(CONFIG, star_collaborator_repositories=["team/private", "team/deleted"]),
-                                          AccessClient()), [("Haoming9527/example", 2)])
+        config = dict(CONFIG, star_collaborator_repositories=["team/private", "team/deleted"])
+        stars = activity.collect(config, AccessClient(), NOW)["stars"]
+        self.assertEqual([(r["name"], r["stars"]) for r in stars["repositories"]], [("Haoming9527/example", 2)])
 
     def test_stack_detection_reads_every_ecosystem(self):
         files = {
@@ -304,6 +330,109 @@ class CollectionTests(unittest.TestCase):
                 result = activity.main(["--config", str(config_path), "--output", str(output_path)])
             self.assertEqual(result, 1)
             self.assertEqual(output_path.read_text(encoding="utf-8"), '{"schema_version": 3}')
+
+
+class StackRefreshTests(unittest.TestCase):
+    repository = "Haoming9527/LabAgent"
+    root = f"/repos/{repository}"
+    branch_tree = f"{root}/git/trees/main?recursive=1"
+    pinned_tree = f"{root}/git/trees/{FakeClient.tree_sha}?recursive=1"
+    manifest = f"{root}/git/blobs/{FakeClient.blob_sha}"
+
+    def client(self, *missing, **kwargs):
+        return FakeClient(repos=[owned("LabAgent")], missing=missing, **kwargs)
+
+    def test_legacy_recordings_can_supply_contents_when_the_tree_has_blob_shas(self):
+        client = activity.ReplayClient({
+            self.branch_tree: {"body": {"tree": [{"path": "package.json", "type": "blob", "sha": FakeClient.blob_sha}]}},
+            f"{self.root}/contents/package.json?ref=main": {"body": {"content": PACKAGE}},
+        })
+        self.assertIn("React", activity.detect_stack(self.repository, "main", client))
+
+    def test_partial_tree_preserves_known_tools_and_retries_only_the_scan(self):
+        previous = activity.collect(CONFIG, self.client(), NOW)
+        previous["repositories"][0]["rules"] = "old"
+        client = self.client()
+        original = client.get
+
+        def partial(path, accept=None):
+            if path == self.branch_tree:
+                return {"tree": [], "truncated": True}, {}
+            return original(path, accept)
+
+        client.get = partial
+        pending = activity.collect(CONFIG, client, NOW, previous=previous)
+        self.assertEqual(pending["stack"], previous["stack"])
+        self.assertIn("truncated", pending["warnings"][0])
+        retry = self.client()
+        complete = activity.collect(CONFIG, retry, NOW, previous=pending)
+        self.assertIn(self.branch_tree, retry.paths)
+        self.assertFalse(any("/commits" in path for path in retry.paths))
+        self.assertFalse(complete["warnings"])
+
+    def test_branch_tree_404_recovers_using_the_default_branch_tree_sha(self):
+        client = self.client(self.branch_tree)
+        snapshot = activity.collect(CONFIG, client, NOW)
+        self.assertIn(self.pinned_tree, client.paths)
+        self.assertIn(self.manifest, client.paths)
+        self.assertEqual(snapshot["stack"]["React"], [self.repository])
+        self.assertFalse(snapshot["warnings"])
+
+    def test_persistent_tree_404_omits_tools_without_a_matching_branch(self):
+        previous = activity.collect(CONFIG, self.client(), NOW)
+        previous["repositories"][0]["default_branch"] = "old"
+        for cache in (None, previous):
+            with self.subTest(has_cache=bool(cache)):
+                client = self.client(self.branch_tree, self.pinned_tree)
+                snapshot = activity.collect(CONFIG, client, NOW, previous=cache)
+                self.assertEqual(client.paths.count(self.pinned_tree), 1)
+                self.assertTrue(snapshot["coverage"]["complete"])
+                self.assertEqual(snapshot["totals"]["net_lines"], 13)
+                self.assertEqual(snapshot["stack"], {})
+                self.assertIsNone(snapshot["repositories"][0]["rules"])
+                self.assertIn(self.repository, " ".join(snapshot["warnings"]))
+
+    def test_manifest_404_keeps_previous_tools_and_new_activity_then_retries_without_a_push(self):
+        previous = activity.collect(CONFIG, self.client(), NOW)
+        previous["repositories"][0]["pushed_at"] = "2026-10-28T00:00:00Z"
+        client = self.client(self.manifest, summaries=[commit(), commit("e" * 40)])
+        stale = activity.collect(CONFIG, client, NOW, previous=previous)
+        self.assertEqual(stale["totals"]["commits"], 2)
+        self.assertIn("React", stale["stack"])
+        self.assertEqual(stale["stack"], previous["stack"])
+        self.assertIsNone(stale["repositories"][0]["rules"])
+        self.assertIn(self.repository, " ".join(stale["warnings"]))
+
+        missing_head = self.client(self.branch_tree, f"{self.root}/branches/main")
+        stale = activity.collect(CONFIG, missing_head, NOW, previous=stale)
+        self.assertIn(self.branch_tree, missing_head.paths)
+        self.assertEqual(stale["stack"], previous["stack"])
+        self.assertIsNone(stale["repositories"][0]["rules"])
+
+        retry = self.client()
+        retry.blob_sha = "f" * 40
+        retry.package = base64.b64encode(b"{}").decode()
+        recovered = activity.collect(CONFIG, retry, NOW, previous=stale)
+        self.assertIn(f"{self.root}/git/blobs/{retry.blob_sha}", retry.paths)
+        self.assertFalse(any("/commits" in path or "/languages" in path for path in retry.paths))
+        self.assertEqual(recovered["commits"], stale["commits"])
+        self.assertNotIn("React", recovered["stack"])
+        self.assertEqual(recovered["repositories"][0]["rules"], previous["repositories"][0]["rules"])
+        self.assertFalse(recovered["warnings"])
+
+    def test_core_404_still_fails_even_with_a_warm_cache(self):
+        previous = activity.collect(CONFIG, self.client(), NOW)
+        previous["repositories"][0]["pushed_at"] = "2026-10-28T00:00:00Z"
+        sha = "e" * 40
+        for missing in (self.root, f"{self.root}/commits/{sha}", f"{self.root}/languages"):
+            with self.subTest(missing=missing), self.assertRaises(activity.NotFound):
+                activity.collect(CONFIG, self.client(missing, summaries=[commit(sha)]), NOW, previous=previous)
+
+    def test_malformed_manifest_response_is_not_treated_as_a_404(self):
+        client = self.client()
+        client.package = "!!!!"
+        with self.assertRaises(activity.CollectionError):
+            activity.collect(CONFIG, client, NOW)
 
 
 class OpenSourceTests(unittest.TestCase):

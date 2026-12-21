@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from functools import cached_property
 
 import catalog
+from candles import build_candle
 
 
 MA_PERIODS = (5, 10)   # moving averages drawn once a view has at least MA_MINIMUM candles
@@ -159,19 +160,9 @@ class View:
         index = sum(row["additions"] - row["deletions"] for row in rows if row["day"] < first_day)
         result = []
         for begin, end in self.periods:
-            candle = {"start": begin, "end": end, "open": index, "high": index, "low": index, "close": index,
-                      "additions": 0, "deletions": 0, "commits": 0, "current": begin <= self.market.today <= end}
-            for row in rows:
-                if begin <= row["day"] <= end:
-                    index += row["additions"]
-                    candle["high"] = max(candle["high"], index)
-                    index -= row["deletions"]
-                    candle["low"] = min(candle["low"], index)
-                    candle["additions"] += row["additions"]
-                    candle["deletions"] += row["deletions"]
-                    candle["commits"] += 1
-            candle["close"] = index
-            result.append(candle)
+            candle = build_candle(index, (row for row in rows if begin <= row["day"] <= end))
+            result.append({"start": begin, "end": end, **candle, "current": begin <= self.market.today <= end})
+            index = candle["close"]
         return result
 
     def series(self, events: dict[date, float], base: float = 0) -> list[float]:
@@ -187,14 +178,12 @@ class View:
         return values
 
     def change(self, events: dict[date, float]) -> float:
-        since = self.market.today - timedelta(days=self.days)
-        return sum(value for when, value in events.items() if since < when <= self.market.today)
+        return sum(value for when, value in events.items() if self.since < when <= self.market.today)
 
     @cached_property
     def lines_change(self) -> float:
         """Net lines over this range: the headline change, which also colours the price tag."""
-        since = self.market.today - timedelta(days=self.days)
-        return sum(row["additions"] - row["deletions"] for row in self.market.commits if row["day"] > since)
+        return self.range_stats["close"] - self.range_stats["open"]
 
     @cached_property
     def since(self) -> date:
@@ -204,18 +193,10 @@ class View:
     def range_stats(self) -> dict:
         """Key stats for the selected range, with the candles' additions-first rule for high and low."""
         index = sum(row["additions"] - row["deletions"] for row in self.market.commits if row["day"] <= self.since)
-        stats = {"open": index, "high": index, "low": index, "vol": 0, "added": 0, "deleted": 0}
-        for row in self.market.commits:
-            if self.since < row["day"] <= self.market.today:
-                index += row["additions"]
-                stats["high"] = max(stats["high"], index)
-                index -= row["deletions"]
-                stats["low"] = min(stats["low"], index)
-                stats["vol"] += 1
-                stats["added"] += row["additions"]
-                stats["deleted"] += row["deletions"]
-        stats["close"] = index
-        return stats
+        rows = (row for row in self.market.commits if self.since < row["day"] <= self.market.today)
+        candle = build_candle(index, rows)
+        return {"open": candle["open"], "high": candle["high"], "low": candle["low"], "vol": candle["commits"],
+                "added": candle["additions"], "deleted": candle["deletions"], "close": candle["close"]}
 
     @cached_property
     def moving_averages(self) -> list[list[float | None]]:
