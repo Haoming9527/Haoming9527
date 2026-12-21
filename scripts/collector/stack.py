@@ -16,6 +16,10 @@ from .github import CollectionError, GitHubClient, NotFound
 # Keep the old Contents endpoint's inline size limit when fetching blobs.
 MAX_MANIFEST_BYTES = 1024 * 1024
 
+# Git's empty tree, as reported by `git hash-object -t tree --stdin` with zero bytes.
+# GitHub can return 404 for this object even when the branch and its history exist.
+EMPTY_TREE_SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
 
 class _TruncatedTree(CollectionError):
     """A partial Git tree cannot establish which tools are absent."""
@@ -56,6 +60,8 @@ def detect_stack(repository: str, branch: str, client: GitHubClient) -> list[str
             tree_sha = head["commit"]["commit"]["tree"]["sha"]
         except (KeyError, TypeError) as error:
             raise CollectionError(f"Missing head tree SHA for {repository}/{branch}") from error
+        if tree_sha == EMPTY_TREE_SHA:
+            return []
         return _scan_tree(repository, branch, client, tree_sha=_checked_sha(tree_sha, repository))
 
 

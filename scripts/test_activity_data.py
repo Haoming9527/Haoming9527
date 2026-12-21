@@ -378,6 +378,30 @@ class StackRefreshTests(unittest.TestCase):
         self.assertEqual(snapshot["stack"]["React"], [self.repository])
         self.assertFalse(snapshot["warnings"])
 
+    def test_labagent_empty_head_clears_tools_but_keeps_history_and_deletions(self):
+        # At the failed run, main pointed to a commit deleting the last files.
+        # Both the branch and its empty Git tree returned 404 from the Trees endpoint.
+        empty_tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+        previous = activity.collect(CONFIG, self.client(), NOW)
+        previous["repositories"][0]["pushed_at"] = "2026-10-28T00:00:00Z"
+        pinned = f"{self.root}/git/trees/{empty_tree}?recursive=1"
+        client = self.client(self.branch_tree, pinned, summaries=[commit(), commit("e" * 40)],
+                             stats={"additions": 0, "deletions": 13})
+        client.tree_sha = empty_tree
+        cleared = activity.collect(CONFIG, client, NOW, previous=previous)
+        self.assertEqual(cleared["totals"]["commits"], 2)
+        self.assertEqual(cleared["totals"]["net_lines"], 0)
+        self.assertFalse(cleared["stack"])
+        self.assertFalse(cleared["warnings"])
+        self.assertNotIn(pinned, client.paths)
+        self.assertIn(f"{self.root}/branches/main", client.paths)
+        # A verified empty tree is a completed scan, unlike an unknown 404.
+        unchanged = self.client()
+        cached = activity.collect(CONFIG, unchanged, NOW, previous=cleared)
+        self.assertNotIn(self.branch_tree, unchanged.paths)
+        self.assertFalse(cached["stack"])
+        self.assertEqual(cached["commits"], cleared["commits"])
+
     def test_persistent_tree_404_omits_tools_without_a_matching_branch(self):
         previous = activity.collect(CONFIG, self.client(), NOW)
         previous["repositories"][0]["default_branch"] = "old"
