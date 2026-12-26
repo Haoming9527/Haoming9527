@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="46" viewBox="0 0 400 46" role="img" aria-label="Live tape of the profile indexes">
+<style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums}.draw{stroke-dasharray:1;animation:draw 1.4s cubic-bezier(.3,.7,.2,1) both}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 2.6s ease-out infinite}@keyframes pulse{0%{transform:scale(1);opacity:.55}80%,100%{transform:scale(3.2);opacity:0}}.run{animation:run 96s linear infinite}@keyframes run{to{transform:translateX(-2891.2px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x="0.0" y="0.0" width="400.0" height="46.0" rx="0" fill="#0d1117"/>
+<line x1="0.0" y1="0.5" x2="400.0" y2="0.5" stroke="#2a313c" stroke-width="1"/>
+<line x1="0.0" y1="45.5" x2="400.0" y2="45.5" stroke="#2a313c" stroke-width="1"/>
+<g class="run">
+<text x="17.0" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">ECON</text>
+<text x="76.2" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">R&amp;D AI ENGINEER</text>
+<text x="283.0" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">STARS</text>
+<text x="354.5" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">7,258</text>
+<text x="413.3" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +757</text>
+<text x="512.4" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">COMMITS</text>
+<text x="608.3" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">490</text>
+<text x="651.0" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +152</text>
+<text x="750.0" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">MERGED PRS</text>
+<text x="875.5" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">91</text>
+<text x="907.3" y="29.1" font-size="17" font-weight="600" fill="#6e7681" text-anchor="start">■ 0</text>
+<text x="975.0" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">LINES</text>
+<text x="1046.5" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">792,663</text>
+<text x="1127.0" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +323,614</text>
+<text x="1263.8" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">TYPESCRIPT</text>
+<text x="1396.6" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">34.2%</text>
+<text x="1456.9" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +11.6k</text>
+<text x="1571.0" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">PYTHON</text>
+<text x="1654.8" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">25.2%</text>
+<text x="1715.0" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +63.3k</text>
+<text x="1829.2" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">JAVASCRIPT</text>
+<text x="1961.9" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">20.6%</text>
+<text x="2022.2" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +88.7k</text>
+<text x="2136.4" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">HTML</text>
+<text x="2195.6" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">7.3%</text>
+<text x="2245.1" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +571</text>
+<text x="2344.1" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">DGX</text>
+<text x="2391.1" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">36,418</text>
+<text x="2460.8" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +5</text>
+<text x="2538.2" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">NDL</text>
+<text x="2585.1" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">7,059</text>
+<text x="2644.0" y="29.1" font-size="17" font-weight="600" fill="#6e7681" text-anchor="start">■ 0</text>
+<text x="2711.7" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">UPLD</text>
+<text x="2770.9" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">13,985</text>
+<text x="2840.5" y="29.1" font-size="17" font-weight="600" fill="#6e7681" text-anchor="start">■ 0</text>
+<text x="2908.2" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">ECON</text>
+<text x="2967.4" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">R&amp;D AI ENGINEER</text>
+<text x="3174.2" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">STARS</text>
+<text x="3245.7" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">7,258</text>
+<text x="3304.5" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +757</text>
+<text x="3403.6" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">COMMITS</text>
+<text x="3499.5" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">490</text>
+<text x="3542.2" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +152</text>
+<text x="3641.2" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">MERGED PRS</text>
+<text x="3766.7" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">91</text>
+<text x="3798.6" y="29.1" font-size="17" font-weight="600" fill="#6e7681" text-anchor="start">■ 0</text>
+<text x="3866.2" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">LINES</text>
+<text x="3937.7" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">792,663</text>
+<text x="4018.2" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +323,614</text>
+<text x="4155.0" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">TYPESCRIPT</text>
+<text x="4287.8" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">34.2%</text>
+<text x="4348.1" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +11.6k</text>
+<text x="4462.2" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">PYTHON</text>
+<text x="4546.0" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">25.2%</text>
+<text x="4606.3" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +63.3k</text>
+<text x="4720.4" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">JAVASCRIPT</text>
+<text x="4853.2" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">20.6%</text>
+<text x="4913.5" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +88.7k</text>
+<text x="5027.6" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">HTML</text>
+<text x="5086.8" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">7.3%</text>
+<text x="5136.3" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +571</text>
+<text x="5235.3" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">DGX</text>
+<text x="5282.3" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">36,418</text>
+<text x="5352.0" y="29.1" font-size="17" font-weight="600" fill="#3fb950" text-anchor="start">▲ +5</text>
+<text x="5429.4" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">NDL</text>
+<text x="5476.3" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">7,059</text>
+<text x="5535.2" y="29.1" font-size="17" font-weight="600" fill="#6e7681" text-anchor="start">■ 0</text>
+<text x="5602.9" y="29.1" font-size="17" font-weight="600" fill="#9198a1" text-anchor="start">UPLD</text>
+<text x="5662.1" y="29.1" font-size="17" font-weight="600" fill="#f0f6fc" text-anchor="start">13,985</text>
+<text x="5731.7" y="29.1" font-size="17" font-weight="600" fill="#6e7681" text-anchor="start">■ 0</text>
+</g>
+</svg>
