@@ -20,10 +20,19 @@
     {"rank": "Project Work Winner", "event": "Singapore Cybersecurity Camp 2025", "tag": "Canary-WAF", "logo": "div0.png", "url": "https://github.com/umiyuikaiteitan/Canary-WAF"}
   ],
   "activity_days": 90,
-  "activity_exclusions": [],
+  "activity_exclusions": [
+    "Haoming9527/the-world-above",
+    "Haoming9527/Insects",
+    "Haoming9527/tokyo-station",
+    "Haoming9527/SupaBots",
+    "Haoming9527/elunch-musk",
+    "Haoming9527/DevMegle-"
+  ],
   "star_collaborator_repositories": [
     "Aboyang/agentic-factory",
+    "adoreblvnk/4thspace",
     "jerememetan/StayWatch-Hackathon",
+    "sayyidkhan/jurassicvoice",
     "sayyidkhan/longtaaborneo",
     "sayyidkhan/zo-order-tracker",
     "selinazeng2024-sudo/Technology-Company-Research-Valuation-Platform",
@@ -31,18 +40,9 @@
     "T-Auto/dsh-ops",
     "TeckTinkerere/Gate2Tray",
     "TeckTinkerere/ROUTR",
-    "Tranquillitatis-Lab/.github",
-    "Tranquillitatis-Lab/codex-math-translations",
-    "Tranquillitatis-Lab/dsh-benchmark",
-    "Tranquillitatis-Lab/dsh-live-compact",
-    "Tranquillitatis-Lab/dsh-office-kit",
-    "Tranquillitatis-Lab/dsh-tool-activator",
-    "Tranquillitatis-Lab/Evopt",
-    "Tranquillitatis-Lab/hydrogen-harness",
-    "Tranquillitatis-Lab/ops-ga",
     "umiyuikaiteitan/Canary-WAF",
     "Xateh/remora",
     "Yanguangchen/InteLiDar"
   ],
-  "star_access_verified_at": "2026-11-21T17:06:43Z"
+  "star_access_verified_at": "2026-12-31T06:09:41Z"
 }
