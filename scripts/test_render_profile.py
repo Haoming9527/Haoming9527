@@ -240,9 +240,12 @@ class PageTests(AssetFixtureTests):
                     self.assertIsNone(root.find(".//*[@id='lines-index']"))
                     for tag in ("image", "script", "foreignObject", "text"):
                         self.assertIsNone(root.find(f".//{{*}}{tag}"))
-                    colors = [p.get("stroke") for p in root.findall(".//{*}path[@stroke]")]
-                    self.assertTrue(colors)
-                    self.assertEqual(all(c[1:3] == c[3:5] == c[5:7] for c in colors), style == "mono")
+                    colors = {node.get(attr).lower() for node in root.iter() for attr in ("fill", "stroke")
+                              if node.get(attr, "none") != "none"}
+                    if style == "mono":
+                        self.assertEqual(colors, {"#000000", "#ffffff"})
+                    else:
+                        self.assertTrue(any(c[1:3] != c[3:5] or c[3:5] != c[5:7] for c in colors))
 
     def test_live_candle_says_why_it_is_red_or_green(self):
         def live_title(code, commits):
