@@ -189,29 +189,54 @@ class PageTests(AssetFixtureTests):
                 self.assertIn(f"{name}-dark-m.svg", files)
         self.assertNotIn("lh-ma5", pages["Y"])   # too few yearly candles for an average
 
-    def test_every_view_opens_with_the_responsive_exchange(self):
-        _, readme, views, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
-        for page in (readme, *views.values()):
+    def test_every_view_opens_with_its_responsive_exchange(self):
+        files, readme, views, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
+        for code, page in {"W": readme, **views}.items():
             top, _, board = page.partition("</p>")
-            self.assertEqual(top, readme.partition("</p>")[0])
-            self.assertIn(f'<img src="{pages.NYSE_BANNER}"', top)
+            name = f"{code.lower()}-nyse.svg"
+            self.assertIn(f'<img src="BASE/assets/gen/{name}"', top)
             self.assertIn('width="100%"', top)
             self.assertIn('alt="New York Stock Exchange on Broad Street"', top)
             self.assertNotRegex(top, r'height=|<(?:a|source|pre|details)\b')
             self.assertIn('alt="Live tape"', board)
+            root = ElementTree.fromstring(files[name])
+            width, height = int(root.attrib["width"]), int(root.attrib["height"])
+            self.assertEqual(root.attrib["viewBox"], f"0 0 {width} {height}")
+            self.assertEqual(width, 3 * height)
+            for tag in ("image", "script", "foreignObject", "text"):
+                self.assertIsNone(root.find(f".//{{*}}{tag}"))
 
-    def test_banner_is_a_self_contained_scalable_vector_on_main(self):
-        prefix = "https://raw.githubusercontent.com/Haoming9527/Haoming9527/main/"
-        self.assertTrue(pages.NYSE_BANNER.startswith(prefix))
-        path = render.ROOT / pages.NYSE_BANNER.removeprefix(prefix)
-        root = ElementTree.parse(path).getroot()
-        self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
-        width, height = int(root.attrib["width"]), int(root.attrib["height"])
-        self.assertEqual(root.attrib["viewBox"], f"0 0 {width} {height}")
-        self.assertEqual(width, 3 * height)
-        self.assertIsNotNone(root.find(".//{*}path"))
-        for tag in ("image", "script", "foreignObject", "text"):
-            self.assertIsNone(root.find(f".//{{*}}{tag}"))
+    def test_banner_candles_match_the_chart_below_in_every_range(self):
+        data = snapshot(HISTORY)
+        files, _, _, _ = render.build(data, CONFIG, "BASE/")
+        market = render.Market(data, CONFIG)
+        for code in render.VIEWS:
+            p = code.lower()
+            candles = render.View(market, code).candles
+            root = ElementTree.fromstring(files[f"{p}-nyse.svg"])
+            plot = root.find(".//{*}g[@id='lines-index']")
+            lines = plot.findall("{*}line")
+            bodies = plot.findall("{*}rect")
+            self.assertEqual(len(lines), len(candles))
+            self.assertEqual(len(bodies), sum(bool(c["commits"]) for c in candles))
+            active = iter(bodies)
+            for i, (line, candle) in enumerate(zip(lines, candles)):
+                with self.subTest(view=code, period=i):
+                    chart = ElementTree.fromstring(files[f"{p}-chart-{i:02d}-dark.svg"])
+                    guide = chart.find("{*}line[@stroke-dasharray]")
+                    self.assertIn(f'M0 {guide.get("y1")}H', plot.find("{*}path[@stroke-dasharray]").get("d"))
+                    if not candle["commits"]:
+                        self.assertEqual(line.get("y1"), line.get("y2"))
+                        self.assertNotEqual(line.get("x1"), line.get("x2"))
+                        continue
+                    wick = chart.find(".//{*}g/{*}line")
+                    rect = chart.find(".//{*}g/{*}rect")
+                    body = next(active)
+                    for key in ("y1", "y2"):
+                        self.assertEqual(line.get(key), wick.get(key))
+                    for key in ("y", "height"):
+                        self.assertEqual(body.get(key), rect.get(key))
+                    self.assertEqual(body.get("fill") == "#fff", candle["close"] < candle["open"])
 
     def test_live_candle_says_why_it_is_red_or_green(self):
         def live_title(code, commits):
@@ -241,6 +266,9 @@ class PageTests(AssetFixtureTests):
         files, readme, pages, _ = render.build(snapshot([]), CONFIG, "BASE/")
         self.assertIn("w-lh-title", readme)
         self.assertTrue(all(name.endswith(".svg") for name in files))
+        plot = ElementTree.fromstring(files["y-nyse.svg"]).find(".//{*}g[@id='lines-index']")
+        self.assertEqual(len(plot.findall("{*}line")), 1)
+        self.assertIsNone(plot.find("{*}rect"))
 
 
 class ConfigTests(AssetFixtureTests):

@@ -35,6 +35,12 @@ class Geometry:
     def y(self, value: float) -> float:
         return self.bottom - (value - self.lo) / (self.hi - self.lo) * (self.bottom - self.top)
 
+    def body_bounds(self, candle: dict) -> tuple[float, float]:
+        top, bottom = sorted((self.y(candle["open"]), self.y(candle["close"])))
+        if bottom - top < 2:
+            return top - 1, bottom + 1
+        return top, bottom
+
     def ticks(self):
         return [k * self.step for k in range(math.ceil(self.lo / self.step), math.floor(self.hi / self.step) + 1)]
 
@@ -62,6 +68,37 @@ def candle_title(code: str, candle: dict) -> str:
             f"high {num(candle['high'])}, low {num(candle['low'])}, close {num(candle['close'])}")
 
 
+def banner_chart(view: View) -> str:
+    """Draw the same candles in the left windows of the 846 × 282 NYSE artwork."""
+    g = Geometry(view.candles, mobile=False)
+    pitch = 224 / g.n
+    body = min(pitch * .62, 15)
+    last = view.candles[-1]["close"]
+    backdrop, marks = [], []
+    for i, candle in enumerate(view.candles):
+        x = (i + .5) * pitch
+        left = x - body / 2
+        high, low = g.y(candle["high"]), g.y(candle["low"])
+        # Dim only the window pixels behind the candles, wherever the series moves.
+        backdrop.append(f"M{x:.1f} {high:.1f}V{low:.1f}")
+        kind = direction(candle)
+        if kind == "flat":
+            marks.append(f'<line x1="{left:.1f}" x2="{x + body / 2:.1f}" y1="{low:.1f}" y2="{low:.1f}" stroke="#acb8cb"/>')
+            continue
+        top, bottom = g.body_bounds(candle)
+        fill = "#03060a" if kind == "up" else "#fff"
+        marks.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{high:.1f}" y2="{low:.1f}"/>')
+        marks.append(f'<rect x="{left:.1f}" y="{top:.1f}" width="{body:.1f}" height="{bottom - top:.1f}" fill="{fill}"/>')
+    return "\n".join([
+        '<g id="lines-index" stroke-width="1.35">',
+        f'<title>{view.name} Lines index · {num(last)}</title>',
+        f'<path d="{"".join(backdrop)}" stroke="#03060a" stroke-width="{body + 6:.1f}" stroke-linecap="round" opacity=".9"/>',
+        f'<path d="M0 {g.y(last):.1f}H231" stroke="#acb8cb" stroke-width=".8" stroke-dasharray="2 4"/>',
+        *marks,
+        "</g>",
+    ])
+
+
 def chart_slice(view: View, index: int, theme: str, mobile: bool) -> SVG:
     candles = view.candles
     g = Geometry(candles, mobile)
@@ -78,9 +115,7 @@ def chart_slice(view: View, index: int, theme: str, mobile: bool) -> SVG:
     cx, body, kind = w / 2, g.body, direction(candle)
     stroke = 1.6 if mobile else 1.5
     if candle["commits"]:
-        top, bottom = sorted((g.y(candle["open"]), g.y(candle["close"])))
-        if bottom - top < 2:
-            top, bottom = top - 1, bottom + 1
+        top, bottom = g.body_bounds(candle)
         s.add('<g class="rise">')
         s.line(cx, g.y(candle["high"]), cx, g.y(candle["low"]), kind, stroke)
         if kind == "up":

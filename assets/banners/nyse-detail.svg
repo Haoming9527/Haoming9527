@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4512 1504" width="4512" height="1504" role="img" aria-labelledby="title">
   <title id="title">New York Stock Exchange on Broad Street</title>
-  <desc>White pixel mosaic of the Broad Street façade, with a decorative candlestick pattern to the left.</desc>
+  <desc>White pixel mosaic of the Broad Street façade.</desc>
   <rect width="4512" height="1504" fill="#03060a"/>
   <g fill="none" stroke="#fff">
     <g stroke-width="2">
@@ -124,13 +124,10 @@
       <path d="M3041 1400h14m2 0h14m18 0h14m2 0h14m146 0h14m2 0h14m2 0h14m34 0h14m18 0h14m210 0h14m2 0h14m210 0h14m66 0h14m2 0h14m2 0h14m34 0h14m2 0h14m2 0h14m98 0h14M3041 1416h14m2 0h14m18 0h14m2 0h14m482 0h14m2 0h14m210 0h14m18 0h14m50 0h14m2 0h14m50 0h14m2 0h14m2 0h14m66 0h14m2 0h14m2 0h14M3041 1432h14m2 0h14m18 0h14m2 0h14m546 0h14m178 0h14m18 0h14m34 0h14m2 0h14m2 0h14m50 0h14m2 0h14m66 0h14m2 0h14m2 0h14M3665 1448h14m178 0h14m18 0h14m50 0h14m2 0h14m2 0h14m50 0h14m2 0h14m34 0h14m2 0h14m2 0h14m2 0h14M3409 1464h14m146 0h14m66 0h14m2 0h14m210 0h14m66 0h14m2 0h14m2 0h14m98 0h14m2 0h14m2 0h14m2 0h14m2 0h14"/>
       <path d="M3393 1480h14m2 0h14m210 0h14m18 0h14m210 0h14m2 0h14m66 0h14m2 0h14m2 0h14m66 0h14m2 0h14m2 0h14m2 0h14m2 0h14m2 0h14M3409 1496h14m210 0h14m18 0h14m226 0h14m82 0h14m2 0h14m66 0h14m2 0h14m2 0h14m2 0h14m2 0h14m2 0h14"/>
     </g>
-    <!-- Candlesticks in the left windows -->
     <g transform="scale(5.33333333)">
-      <path d="M0 62.5H231" fill="none" stroke="#acb8cb" stroke-width=".8" stroke-dasharray="2 4"/>
       <path d="M15 19.5h9m-4.5 -4.5v9M187 262.5h9m-4.5 -4.5v9" fill="none" stroke="#8791a0"/>
       <path d="M0 104.5H236 M0 146.5H236 M0 188.5H236 M0 230.5H236 M19.5 20V262 M62.5 20V262 M105.5 20V262 M148.5 20V262 M191.5 20V262" stroke="#4a5567" stroke-width=".9" stroke-dasharray="1 6"/>
-      <path d="M6.5 200V221M4 204h5V218h-5ZM15.5 196V221M24.5 181V219M22 192h5V209h-5ZM33.5 176V200M31 181h5V192h-5ZM42.5 172V196M51.5 178V202M60.5 178V211M58 184h5V198h-5ZM69.5 148V195M67 158h5V184h-5ZM78.5 138V167M76 142h5V158h-5ZM87.5 135V158M96.5 140V167M105.5 137V165M103 142h5V162h-5ZM114.5 115V154M112 123h5V142h-5ZM123.5 100V133M121 112h5V123h-5ZM132.5 106V134M141.5 117V150M150.5 134V148M148 138h5V144h-5ZM159.5 131V165M168.5 125V163M166 135h5V152h-5ZM177.5 102V144M175 106h5V135h-5ZM186.5 87V113M184 95h5V106h-5ZM195.5 84V109M204.5 79V107M202 84h5V104h-5ZM213.5 62V96M211 71h5V84h-5ZM222.5 59V89M231.5 56V87M229 62h5V79h-5Z" stroke-width="1.25" fill="#03060a"/>
-      <path d="M13 204h5V209h-5ZM40 181h5V190h-5ZM49 190h5V198h-5ZM85 142h5V151h-5ZM94 151h5V162h-5ZM130 112h5V126h-5ZM139 126h5V144h-5ZM157 138h5V152h-5ZM193 95h5V104h-5ZM220 71h5V79h-5Z" stroke-width="1.25" fill="#fff"/>
+      <!-- Lines index -->
     </g>
   </g>
 </svg>
