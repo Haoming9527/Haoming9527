@@ -11,11 +11,14 @@ export const LOGO_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(svg|png|jpe?g)$/i;
 export const WRITABLE = [/^profile\.json$/, /^assets\/logos\/[a-z0-9][a-z0-9-]*\.(png|svg)$/];
 export const DELETABLE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const PROFILE_BANNERS = [
-  { value: "nyse", label: "NYSE", location: "Broad Street", pixel: "nyse-detail.svg", original: "nyse-banner.png" },
-  { value: "nasdaq", label: "Nasdaq", location: "Times Square", pixel: "nasdaq.svg", original: "nasdaq-original.jpg" },
+  { value: "nyse", label: "NYSE", location: "Broad Street",
+    mono: "nyse-mono.svg", pixel: "nyse-detail.svg", original: "nyse-banner.png" },
+  { value: "nasdaq", label: "Nasdaq", location: "Times Square",
+    mono: "nasdaq-mono.svg", pixel: "nasdaq.svg", original: "nasdaq-original.jpg" },
 ];
 export const BANNER_STYLES = [
-  { value: "pixel", label: "Pixel art" },
+  { value: "mono", label: "Mono pixel" },
+  { value: "pixel", label: "Color pixel" },
   { value: "original", label: "Original" },
 ];
 export const TABS = [["watchlist", "Watchlist"], ["collabs", "Collaborations"], ["coverage", "Chart coverage"],

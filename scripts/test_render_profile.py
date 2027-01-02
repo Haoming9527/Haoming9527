@@ -198,6 +198,8 @@ class PageTests(AssetFixtureTests):
             ({}, "nyse-detail.svg", nyse),
             ({"profile_banner": "nasdaq"}, "nasdaq.svg", nasdaq),
             ({"profile_banner_style": "original"}, "nyse-banner.png", nyse),
+            ({"profile_banner": "nyse", "profile_banner_style": "mono"}, "nyse-mono.svg", nyse),
+            ({"profile_banner": "nasdaq", "profile_banner_style": "mono"}, "nasdaq-mono.svg", nasdaq),
             ({"profile_banner": "nyse", "profile_banner_style": "pixel"}, "nyse-detail.svg", nyse),
             ({"profile_banner": "nasdaq", "profile_banner_style": "pixel"}, "nasdaq.svg", nasdaq),
             ({"profile_banner": "nyse", "profile_banner_style": "original"}, "nyse-banner.png", nyse),
@@ -219,7 +221,7 @@ class PageTests(AssetFixtureTests):
                     self.assertIn('alt="Lines index"', board)
                     self.assertEqual(board, boards.setdefault(code, board))
 
-    def test_banner_assets_include_an_original_and_a_self_contained_vector(self):
+    def test_banner_assets_include_an_original_and_two_self_contained_vectors(self):
         folder = render.ROOT / "assets/banners"
         for exchange, (_, images) in pages.BANNERS.items():
             with self.subTest(exchange=exchange, style="original"):
@@ -227,16 +229,20 @@ class PageTests(AssetFixtureTests):
                 signature = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff"}[original.suffix]
                 with original.open("rb") as image:
                     self.assertEqual(image.read(len(signature)), signature)
-            with self.subTest(exchange=exchange, style="pixel"):
-                root = ElementTree.parse(folder / images["pixel"]).getroot()
-                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
-                width, height = int(root.attrib["width"]), int(root.attrib["height"])
-                self.assertEqual(root.attrib["viewBox"], f"0 0 {width} {height}")
-                self.assertEqual(width, 3 * height)
-                self.assertIsNotNone(root.find(".//{*}path"))
-                self.assertIsNone(root.find(".//*[@id='lines-index']"))
-                for tag in ("image", "script", "foreignObject", "text"):
-                    self.assertIsNone(root.find(f".//{{*}}{tag}"))
+            for style in ("mono", "pixel"):
+                with self.subTest(exchange=exchange, style=style):
+                    root = ElementTree.parse(folder / images[style]).getroot()
+                    self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                    width, height = int(root.attrib["width"]), int(root.attrib["height"])
+                    self.assertEqual(root.attrib["viewBox"], f"0 0 {width} {height}")
+                    self.assertEqual(width, 3 * height)
+                    self.assertIsNotNone(root.find(".//{*}path"))
+                    self.assertIsNone(root.find(".//*[@id='lines-index']"))
+                    for tag in ("image", "script", "foreignObject", "text"):
+                        self.assertIsNone(root.find(f".//{{*}}{tag}"))
+                    colors = [p.get("stroke") for p in root.findall(".//{*}path[@stroke]")]
+                    self.assertTrue(colors)
+                    self.assertEqual(all(c[1:3] == c[3:5] == c[5:7] for c in colors), style == "mono")
 
     def test_live_candle_says_why_it_is_red_or_green(self):
         def live_title(code, commits):

@@ -23,8 +23,10 @@ LIVE_BASE = f"https://raw.githubusercontent.com/{OWNER}/{OWNER}/market/"
 # Range pages live on the market branch. All static banners live on main.
 BANNER_BASE = f"https://raw.githubusercontent.com/{OWNER}/{OWNER}/main/assets/banners/"
 BANNERS = {
-    "nyse": ("New York Stock Exchange on Broad Street", {"pixel": "nyse-detail.svg", "original": "nyse-banner.png"}),
-    "nasdaq": ("Nasdaq MarketSite in Times Square", {"pixel": "nasdaq.svg", "original": "nasdaq-original.jpg"}),
+    "nyse": ("New York Stock Exchange on Broad Street",
+             {"mono": "nyse-mono.svg", "pixel": "nyse-detail.svg", "original": "nyse-banner.png"}),
+    "nasdaq": ("Nasdaq MarketSite in Times Square",
+               {"mono": "nasdaq-mono.svg", "pixel": "nasdaq.svg", "original": "nasdaq-original.jpg"}),
 }
 
 
@@ -77,7 +79,7 @@ def profile_banner(config: dict) -> tuple[str, str]:
     alt, images = BANNERS[choice]
     style = config.get("profile_banner_style", "pixel")
     if not isinstance(style, str) or style not in images:
-        raise ValueError("profile.json profile_banner_style must be 'pixel' or 'original'")
+        raise ValueError("profile.json profile_banner_style must be 'mono', 'pixel' or 'original'")
     return images[style], alt
 
 

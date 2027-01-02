@@ -8,9 +8,9 @@ export function panel() {
   const { exchange, style } = profileBanner(state.config);
   const previews = PROFILE_BANNERS.map(() => h("img", { alt: "" }));
   function preview(selectedStyle) {
-    PROFILE_BANNERS.forEach(({ original, pixel }, i) => {
-      const file = selectedStyle === "original" ? original : pixel;
-      previews[i].src = `${RAW}/${BRANCH}/assets/banners/${file}`;
+    const key = BANNER_STYLES.find(({ value }) => value === selectedStyle)?.value ?? "pixel";
+    PROFILE_BANNERS.forEach((banner, i) => {
+      previews[i].src = `${RAW}/${BRANCH}/assets/banners/${banner[key]}`;
     });
   }
   preview(style);

@@ -58,7 +58,7 @@ export async function load() {
   accessSyncDismissed = false;
 }
 
-/** Both banner choices share one unsaved change. Older profiles default to NYSE pixel art. */
+/** Both banner choices share one unsaved change. Older profiles default to NYSE color pixel art. */
 export const profileBanner = ({ profile_banner: exchange = "nyse", profile_banner_style: style = "pixel" }) => ({ exchange, style });
 
 const sectionValue = (config, key) => key === "profile_banner" ? profileBanner(config) : config[key] || [];
@@ -130,7 +130,7 @@ export function problems() {
   const needs = (entry) => (entry.wordmark ? "light and dark wordmarks" : "a logo");
   const banner = profileBanner(c);
   if (!PROFILE_BANNERS.some(({ value }) => value === banner.exchange)) list.push("Choose NYSE or Nasdaq in Banner.");
-  if (!BANNER_STYLES.some(({ value }) => value === banner.style)) list.push("Choose Pixel art or Original in Banner.");
+  if (!BANNER_STYLES.some(({ value }) => value === banner.style)) list.push("Choose Mono pixel, Color pixel, or Original in Banner.");
   if (!countedRepos().length) list.push("Chart coverage needs at least one repository.");
   (c.projects || []).forEach((p) => {
     const where = p.name || p.repository;
