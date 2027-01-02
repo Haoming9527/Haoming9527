@@ -1,4 +1,4 @@
-"""The tape, the D/W/M/Q/Y tabs, the index tiles and the Lines index header."""
+"""The exchange banner, tape, D/W/M/Q/Y tabs, index tiles and Lines index header."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -6,6 +6,55 @@ from datetime import timedelta
 from .formatting import MINUS, compact, num, percent, signed, text_width, tone
 from .svg import SVG
 from .market import MA_PERIODS, VIEWS, View
+
+
+EXCHANGE_LABEL = "New York Stock Exchange on Broad Street"
+
+
+# Left, top, width, height in half cells. Phone fonts don't all have equal-width block glyphs.
+_BLOCKS = {"█": (0, 0, 2, 2), "▀": (0, 0, 2, 1), "▄": (0, 1, 2, 1),
+           "▌": (0, 0, 1, 2), "▐": (1, 0, 1, 2)}
+
+
+def _block_path(row: str) -> str:
+    path = []
+    for column, char in enumerate(row):
+        if char in _BLOCKS:
+            x, y, w, h = _BLOCKS[char]
+            path.append(f"M{2 * column + x} {y}h{w}v{h}h-{w}z")
+    return "".join(path)
+
+
+def exchange_banner(rows: list[str], theme: str, mobile: bool) -> SVG:
+    """Scale the original block lettering as one picture, including both side buildings."""
+    # Match GitHub's desktop <pre> at its full 846 px profile width.
+    line_height = 17.25
+    height = 32 + len(rows) * line_height
+    s = SVG(846, height, theme, EXCHANGE_LABEL,
+            "text{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}")
+    s.rect(0, 0, s.w, s.h, "card", 6)
+    if mobile:
+        # Keep both buildings in the frame and use the extra space between letters for a larger sign.
+        half_cell = (s.w - 44) / (2 * len(rows[0]))
+        name = "NEW YORK STOCK EXCHANGE"
+        for i, row in enumerate(rows):
+            top = 18 + i * line_height
+            s.add(f'<path transform="translate(22 {top:g}) scale({half_cell:.6f} 6.5)" '
+                  f'fill="{s.color("fg")}" d="{_block_path(row)}"/>')
+            if " ".join(name) in row:
+                s.text(s.w / 2, top + 16, name, 20, weight=700, anchor="middle",
+                       textLength=322, lengthAdjust="spacingAndGlyphs")
+        return s
+
+    # Composite the text together to avoid colored subpixel edges on Windows.
+    s.add('<g opacity="0.9999">')
+    for i, row in enumerate(rows):
+        baseline = 28.25 + i * line_height
+        # SVG normally collapses consecutive spaces. Pin every line to the same advance.
+        s.text(s.w / 2, baseline, row.replace(" ", "\u00a0"), 11.9, anchor="middle",
+               textLength=739.33, lengthAdjust="spacingAndGlyphs")
+    s.add("</g>")
+    return s
 
 
 def tape(view: View, theme: str, mobile: bool) -> SVG:
