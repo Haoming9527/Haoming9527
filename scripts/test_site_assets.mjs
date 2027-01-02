@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import { API, OWNER, RAW, REPO } from "../site/admin/js/config.js";
+import { API, OWNER, RAW, REPO, SECTIONS, TABS, WRITABLE } from "../site/admin/js/config.js";
 import { commit, deleteBlocker, isDirty, load, problems } from "../site/admin/js/board.js";
 import { state } from "../site/admin/js/state.js";
 
@@ -16,7 +16,7 @@ const initialConfig = () => ({
   projects: [{ repository: `${OWNER}/app`, name: "App", ticker: "APP", logo: "project.png" }],
   collaborations: [{ repository: "team/project", name: "Team project", logo: "collaboration.png" }],
   achievements: [{ rank: "Winner", event: "Event", tag: "App", logo: "achievement.png", url: "https://example.com/event" }],
-  banner: { file: "banner.png", alt: "Original banner" }, activity_exclusions: [],
+  activity_exclusions: [],
   star_collaborator_repositories: ["team/project"], star_access_verified_at: "2026-11-22T00:00:00Z",
 });
 const response = (body, status = 200) => ({ ok: status < 400, status, statusText: "Test response",
@@ -29,7 +29,7 @@ function backend({ catalogKnown = true, rejectRef = false } = {}) {
   let published = new Map([
     ["profile.json", Buffer.from(JSON.stringify(initialConfig())).toString("base64")],
     ...["project.png", "collaboration.png", "achievement.png", "unused.png"].map(name => [`assets/logos/${name}`, png]),
-    ["assets/logos/react.svg", Buffer.from(svg).toString("base64")], ["assets/banners/banner.png", png],
+    ["assets/logos/react.svg", Buffer.from(svg).toString("base64")],
   ]);
   const blobs = new Map();
   const trees = new Map();
@@ -52,10 +52,8 @@ function backend({ catalogKnown = true, rejectRef = false } = {}) {
     if (String(url) === `${RAW}/main/scripts/catalog.py`) return response(
       catalogKnown ? 'VENDORED = {\n"React": ("react.svg", .6),\n}' : "", catalogKnown ? 200 : 404);
     if (path.startsWith(`${prefix}/contents/profile.json?`)) return response({ sha: configSha, content: published.get("profile.json") });
-    for (const directory of ["logos", "banners"]) {
-      if (path.startsWith(`${prefix}/contents/assets/${directory}?`)) return response([...published.keys()]
-        .filter(name => name.startsWith(`assets/${directory}/`)).map(name => ({ type: "file", name: name.split("/").pop() })));
-    }
+    if (path.startsWith(`${prefix}/contents/assets/logos?`)) return response([...published.keys()]
+      .filter(name => name.startsWith("assets/logos/")).map(name => ({ type: "file", name: name.split("/").pop() })));
     if (path === `${prefix}/git/ref/heads/main`) return response({ object: { sha: head } });
     if (path === `${prefix}/git/commits/${head}` && method === "GET") return response({ tree: { sha: "base-tree" } });
     if (path === `${prefix}/git/blobs` && method === "POST") {
@@ -131,16 +129,18 @@ test("SVG light and dark wordmarks are saved together with the selected presenta
   assert(!server.files().has("assets/logos/collaboration.png"));
 });
 
-test("only the chosen banner upload is published with its updated description", async () => {
+test("the dashboard cannot change the fixed header when editing the profile", async () => {
   const server = backend();
   await load();
-  state.bannerUploads["chosen.png"] = upload("chosen.png");
-  state.bannerUploads["discarded.png"] = upload("discarded.png");
-  state.config.banner = { file: "chosen.png", alt: 'A new banner & "description"' };
+  assert(!TABS.some(([key]) => key === "banner"));
+  assert(!Object.hasOwn(SECTIONS, "banner"));
+  assert(!WRITABLE.some(rule => rule.test("assets/banners/new.png")));
+  state.config.projects[0].name = "New name";
   await commit();
-  assert.deepEqual(server.config().banner, { file: "chosen.png", alt: 'A new banner & "description"' });
-  assert(server.files().has("assets/banners/chosen.png"));
-  assert(!server.files().has("assets/banners/discarded.png"));
+  assert.equal(server.config().projects[0].name, "New name");
+  assert(!Object.hasOwn(server.config(), "banner"));
+  assert.deepEqual(server.writes().find(call => call.path.endsWith("/git/trees")).body.tree.map(item => item.path),
+    ["profile.json"]);
 });
 
 test("removing all optional sections allows deletion of their unused logos", async () => {
@@ -195,15 +195,14 @@ test("deletion stays blocked when the protected catalog could not be loaded", as
   assert.deepEqual(server.writes(), []);
 });
 
-test("missing logo, incomplete wordmarks, and missing banner prevent any writes", async (t) => {
-  for (const kind of ["logo", "wordmark", "banner"]) await t.test(kind, async () => {
+test("missing logos and incomplete wordmarks prevent any writes", async (t) => {
+  for (const kind of ["logo", "wordmark"]) await t.test(kind, async () => {
     const server = backend();
     await load();
     if (kind === "logo") state.config.achievements[0].logo = "missing.png";
     if (kind === "wordmark") state.config.projects[0].wordmark = { light: "project.png" };
-    if (kind === "banner") state.config.banner.file = "missing.png";
     assert(problems().length);
-    await assert.rejects(commit(), /needs|choose or upload/);
+    await assert.rejects(commit(), /needs/);
     assert.deepEqual(server.writes(), []);
   });
 });

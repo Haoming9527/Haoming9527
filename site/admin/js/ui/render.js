@@ -31,11 +31,11 @@ function renderPanel() {
 
 function renderFooter() {
   const changes = changedSections();
-  const uploads = Object.keys(state.uploads).length + Object.keys(state.bannerUploads).filter((name) => name === state.config.banner?.file).length;
+  const uploads = Object.keys(state.uploads).length;
   const removed = state.deletions.size;
   const dirty = isDirty();
   const issues = dirty ? problems() : [];
-  const summary = dirty ? `Unsaved: ${[...changes, uploads ? `${uploads} new image${uploads > 1 ? "s" : ""}` : "",
+  const summary = dirty ? `Unsaved: ${[...changes, uploads ? `${uploads} new logo${uploads > 1 ? "s" : ""}` : "",
     removed ? `${removed} logo${removed > 1 ? "s" : ""} deleted` : ""].filter(Boolean).join(", ")}`
     : "No unsaved changes";
   const canSave = dirty && !issues.length && state.user && !state.saving;

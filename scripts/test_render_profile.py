@@ -50,10 +50,7 @@ class AssetFixtureTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.logos = Path(directory) / "logos"
-        banners = Path(directory) / "banners"
-        self.banners = banners
         self.logos.mkdir()
-        banners.mkdir()
         # Valid, distinct one-pixel PNGs keep theme-selection assertions meaningful.
         light = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC")
         dark = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC")
@@ -63,10 +60,8 @@ class AssetFixtureTests(unittest.TestCase):
             (self.logos / name).write_text(
                 '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>',
                 encoding="utf-8")
-        (banners / pages.DEFAULT_BANNER["file"]).write_bytes(light)
         self.enterContext(patch.object(svg, "LOGOS", self.logos))
         self.enterContext(patch.object(pages, "LOGOS", self.logos))
-        self.enterContext(patch.object(pages, "BANNERS", banners))
 
 
 class DashboardEditTests(AssetFixtureTests):
@@ -153,17 +148,14 @@ class DashboardEditTests(AssetFixtureTests):
         self.assertIn("w-lh-title", readme)
         self.assertEqual(set(range_pages), {"D", "M", "Q", "Y"})
 
-    def test_replacing_the_banner_and_editing_labels_updates_every_page(self):
+    def test_legacy_banner_settings_are_ignored_when_editing_labels(self):
         config = json.loads(json.dumps(CONFIG))
         config["banner"] = {"file": "new-banner.PNG", "alt": 'New skyline & "night"'}
         config["projects"][0]["name"] = 'Research & "Tools"'
-        self.banners.joinpath("new-banner.PNG").write_bytes(self.logos.joinpath("fixture.png").read_bytes())
-        self.banners.joinpath(pages.DEFAULT_BANNER["file"]).unlink()
         files, readme, range_pages, _ = self.render_config(config)
         for page in (readme, *range_pages.values()):
-            self.assertIn('assets/banners/new-banner.PNG"', page)
-            self.assertIn('alt="New skyline &amp; &quot;night&quot;"', page)
-            self.assertNotIn(pages.DEFAULT_BANNER["file"], page)
+            self.assertNotIn("new-banner.PNG", page)
+            self.assertNotIn("New skyline", page)
         self.assertIn('Research &amp; &quot;Tools&quot;', files["w-project-0-light.svg"])
 
 
@@ -196,14 +188,15 @@ class PageTests(AssetFixtureTests):
                 self.assertIn(f"{name}-dark-m.svg", files)
         self.assertNotIn("lh-ma5", pages["Y"])   # too few yearly candles for an average
 
-    def test_banner_comes_from_profile_json_and_is_not_a_link(self):
-        _, readme, pages, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
-        self.assertIn('<p><img src="assets/banners/nyse-banner.png"', readme)
-        self.assertIn('/main/assets/banners/nyse-banner.png"', pages["M"])
-        config = json.loads(json.dumps(CONFIG))
-        config["banner"] = {"file": "missing.png"}
-        with self.assertRaises(ValueError):
-            render.check_config(config)
+    def test_every_view_opens_with_the_same_text_only_exchange(self):
+        _, readme, views, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
+        for page in (readme, *views.values()):
+            top, separator, board = page.partition("</pre>")
+            self.assertTrue(separator)
+            self.assertEqual(top, readme.partition("</pre>")[0])
+            self.assertIn("NEW YORK STOCK EXCHANGE", top)
+            self.assertNotRegex(top, r"<(?:picture|img|svg)\b")
+            self.assertIn('alt="Live tape"', board)
 
     def test_live_candle_says_why_it_is_red_or_green(self):
         def live_title(code, commits):

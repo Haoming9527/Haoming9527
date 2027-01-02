@@ -134,15 +134,9 @@ input[type=text], input[type=password], input[type=url], input[type=search], sel
 .logos .logo-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px; }
 .logos .logo-row:hover { background: var(--card); }
 [hidden] { display: none !important; }
-.banner-preview { display: block; width: 100%; height: auto; border-radius: 12px; margin-bottom: 8px;
-  box-shadow: 0 0 0 1px var(--faint); }
-.banner-size { margin-bottom: 14px; }
-.panel-head .size-hint { font-size: 13px; font-weight: 600; color: var(--fg); }
-.fields.banner-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; }
-@media (max-width: 560px) { .fields.banner-fields { grid-template-columns: minmax(0, 1fr); } .fields.banner-fields .span-2 { grid-column: auto; } }
 
 @media (max-width: 560px) {
-  /* Header: photo, title and the profile link on one row; the description below at full width. */
+  /* Keep the avatar, title and profile link above the full-width description. */
   .top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; }
   .brand, .brand > div { display: contents; }
   .avatar { grid-row: 1; grid-column: 1; width: 40px; height: 40px; }
@@ -153,6 +147,7 @@ input[type=text], input[type=password], input[type=url], input[type=search], sel
   .token .status { flex-basis: 100%; }
   .segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; border-radius: 14px; }
   .segmented button { border-radius: 10px; padding: 8px 10px; }
+  .segmented button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .toast { left: 14px; right: 14px; max-width: none; }
   .savebar .inner { padding: 10px 14px; }
   .savebar .buttons { flex: 1 1 100%; }

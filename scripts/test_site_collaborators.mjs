@@ -16,7 +16,7 @@ const response = (body, ok = true) => ({ ok, status: ok ? 200 : 404,
   json: async () => body, text: async () => typeof body === "string" ? body : JSON.stringify(body) });
 const config = (access = [], selected = []) => ({ github_username: OWNER, projects: [], activity_exclusions: [],
   collaborations: selected.map((repository) => ({ repository, name: repository.split("/")[1], logo: "logo.png" })),
-  achievements: [], banner: { file: "nyse.png" }, star_collaborator_repositories: access,
+  achievements: [], star_collaborator_repositories: access,
   star_access_verified_at: "2026-10-30T00:00:00Z" });
 
 function session() {
@@ -40,7 +40,6 @@ function backend({ accessible = [], initial = config(), snapshot = null } = {}) 
     ]);
     if (path.includes("/contents/profile.json?")) return response({ sha: "config-sha", content: Buffer.from(JSON.stringify(stored)).toString("base64") });
     if (path.includes("/contents/assets/logos?")) return response([{ type: "file", name: "logo.png" }]);
-    if (path.includes("/contents/assets/banners?")) return response([{ type: "file", name: "nyse.png" }]);
     if (String(url) === `${RAW}/market/data/activity.json`) return response(snapshot, Boolean(snapshot));
     if (String(url) === `${RAW}/main/scripts/catalog.py`) return response('VENDORED = {\n"Logo": ("logo.png", 1),\n}');
     const prefix = `/repos/${OWNER}/${REPO}/git/`;
