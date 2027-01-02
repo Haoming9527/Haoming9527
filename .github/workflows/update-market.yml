@@ -14,7 +14,7 @@ on:
       - profile.json
       - scripts/**
       - assets/logos/**
-      - assets/banners/nyse*.txt
+      - assets/banners/nyse.txt
       - .github/workflows/update-market.yml
 
 permissions:
