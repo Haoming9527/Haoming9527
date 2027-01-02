@@ -1,7 +1,7 @@
 // The board model: loads profile.json and the logo library, tracks edits, validates them and
 // saves everything as one fast-forward commit. No DOM here.
 
-import { BRANCH, DELETABLE, LOGO_FILE, OWNER, RAW, REPO, SECTIONS, TABS, WRITABLE } from "./config.js";
+import { BANNER_STYLES, BRANCH, DELETABLE, LOGO_FILE, OWNER, PROFILE_BANNERS, RAW, REPO, SECTIONS, TABS, WRITABLE } from "./config.js";
 import { api, collaboratorRepos, ownedRepos } from "./github.js";
 import { clone, formatConfig, fromBase64, toBase64, utf8 } from "./lib/format.js";
 import { state } from "./state.js";
@@ -58,8 +58,16 @@ export async function load() {
   accessSyncDismissed = false;
 }
 
+/** Both banner choices share one unsaved change. Older profiles default to NYSE pixel art. */
+export const profileBanner = ({ profile_banner: exchange = "nyse", profile_banner_style: style = "pixel" }) => ({ exchange, style });
+
+const sectionValue = (config, key) => key === "profile_banner" ? profileBanner(config) : config[key] || [];
+
 export function changedSections() {
-  const changes = TABS.filter(([tab]) => SECTIONS[tab] && JSON.stringify(state.config[SECTIONS[tab]] || []) !== JSON.stringify(state.original[SECTIONS[tab]] || []))
+  const changes = TABS.filter(([tab]) => {
+    const key = SECTIONS[tab];
+    return key && JSON.stringify(sectionValue(state.config, key)) !== JSON.stringify(sectionValue(state.original, key));
+  })
     .map(([, label]) => label);
   if (!accessSyncDismissed && accessChanged()) changes.push("Collaborator access");
   return changes;
@@ -120,6 +128,9 @@ export function problems() {
   const logoOk = (file) => file && ((state.logos.includes(file) && !state.deletions.has(file)) || state.uploads[file]);
   const shown = (entry) => entryFiles(entry).every(logoOk);
   const needs = (entry) => (entry.wordmark ? "light and dark wordmarks" : "a logo");
+  const banner = profileBanner(c);
+  if (!PROFILE_BANNERS.some(({ value }) => value === banner.exchange)) list.push("Choose NYSE or Nasdaq in Banner.");
+  if (!BANNER_STYLES.some(({ value }) => value === banner.style)) list.push("Choose Pixel art or Original in Banner.");
   if (!countedRepos().length) list.push("Chart coverage needs at least one repository.");
   (c.projects || []).forEach((p) => {
     const where = p.name || p.repository;

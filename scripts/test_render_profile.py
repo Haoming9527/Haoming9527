@@ -189,32 +189,54 @@ class PageTests(AssetFixtureTests):
                 self.assertIn(f"{name}-dark-m.svg", files)
         self.assertNotIn("lh-ma5", pages["Y"])   # too few yearly candles for an average
 
-    def test_every_view_opens_with_the_responsive_exchange(self):
-        files, readme, views, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
-        self.assertFalse(any(name.endswith("-nyse.svg") for name in files))
-        for page in (readme, *views.values()):
-            top, _, board = page.partition("</p>")
-            self.assertEqual(top, readme.partition("</p>")[0])
-            self.assertIn(f'<img src="{pages.NYSE_BANNER}"', top)
-            self.assertIn('width="100%"', top)
-            self.assertIn('alt="New York Stock Exchange on Broad Street"', top)
-            self.assertNotRegex(top, r'height=|<(?:a|source|pre|details)\b')
-            self.assertIn('alt="Live tape"', board)
-            self.assertIn('alt="Lines index"', board)
+    def test_switching_the_banner_only_changes_the_first_image_in_every_view(self):
+        prefix = "https://raw.githubusercontent.com/Haoming9527/Haoming9527/main/assets/banners/"
+        nyse = "New York Stock Exchange on Broad Street"
+        nasdaq = "Nasdaq MarketSite in Times Square"
+        boards = {}
+        for settings, filename, alt in (
+            ({}, "nyse-detail.svg", nyse),
+            ({"profile_banner": "nasdaq"}, "nasdaq.svg", nasdaq),
+            ({"profile_banner_style": "original"}, "nyse-banner.png", nyse),
+            ({"profile_banner": "nyse", "profile_banner_style": "pixel"}, "nyse-detail.svg", nyse),
+            ({"profile_banner": "nasdaq", "profile_banner_style": "pixel"}, "nasdaq.svg", nasdaq),
+            ({"profile_banner": "nyse", "profile_banner_style": "original"}, "nyse-banner.png", nyse),
+            ({"profile_banner": "nasdaq", "profile_banner_style": "original"}, "nasdaq-original.jpg", nasdaq),
+        ):
+            config = {**CONFIG, **settings}
+            render.check_config(config)
+            files, readme, views, _ = render.build(snapshot(HISTORY), config, "BASE/")
+            self.assertFalse(any(name.endswith(("-nyse.svg", "-nasdaq.svg")) for name in files))
+            for code, page in {"W": readme, **views}.items():
+                with self.subTest(settings=settings, view=code):
+                    top, _, board = page.partition("</p>")
+                    self.assertEqual(top.count("<img "), 1)
+                    self.assertIn(f'<img src="{prefix}{filename}"', top)
+                    self.assertIn('width="100%"', top)
+                    self.assertIn(f'alt="{alt}"', top)
+                    self.assertNotRegex(top, r'height=|<(?:a|source|pre|details)\b')
+                    self.assertIn('alt="Live tape"', board)
+                    self.assertIn('alt="Lines index"', board)
+                    self.assertEqual(board, boards.setdefault(code, board))
 
-    def test_banner_is_a_self_contained_scalable_vector_on_main(self):
-        prefix = "https://raw.githubusercontent.com/Haoming9527/Haoming9527/main/"
-        self.assertTrue(pages.NYSE_BANNER.startswith(prefix))
-        path = render.ROOT / pages.NYSE_BANNER.removeprefix(prefix)
-        root = ElementTree.parse(path).getroot()
-        self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
-        width, height = int(root.attrib["width"]), int(root.attrib["height"])
-        self.assertEqual(root.attrib["viewBox"], f"0 0 {width} {height}")
-        self.assertEqual(width, 3 * height)
-        self.assertIsNotNone(root.find(".//{*}path"))
-        self.assertIsNone(root.find(".//*[@id='lines-index']"))
-        for tag in ("image", "script", "foreignObject", "text"):
-            self.assertIsNone(root.find(f".//{{*}}{tag}"))
+    def test_banner_assets_include_an_original_and_a_self_contained_vector(self):
+        folder = render.ROOT / "assets/banners"
+        for exchange, (_, images) in pages.BANNERS.items():
+            with self.subTest(exchange=exchange, style="original"):
+                original = folder / images["original"]
+                signature = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff"}[original.suffix]
+                with original.open("rb") as image:
+                    self.assertEqual(image.read(len(signature)), signature)
+            with self.subTest(exchange=exchange, style="pixel"):
+                root = ElementTree.parse(folder / images["pixel"]).getroot()
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                width, height = int(root.attrib["width"]), int(root.attrib["height"])
+                self.assertEqual(root.attrib["viewBox"], f"0 0 {width} {height}")
+                self.assertEqual(width, 3 * height)
+                self.assertIsNotNone(root.find(".//{*}path"))
+                self.assertIsNone(root.find(".//*[@id='lines-index']"))
+                for tag in ("image", "script", "foreignObject", "text"):
+                    self.assertIsNone(root.find(f".//{{*}}{tag}"))
 
     def test_live_candle_says_why_it_is_red_or_green(self):
         def live_title(code, commits):
@@ -247,6 +269,12 @@ class PageTests(AssetFixtureTests):
 
 
 class ConfigTests(AssetFixtureTests):
+    def test_banner_must_be_a_known_exchange_and_style(self):
+        for key in ("profile_banner", "profile_banner_style"):
+            for choice in ("", "unknown", "../other.svg", "https://example.com/banner.svg", None, [], {"file": "x.svg"}):
+                with self.subTest(key=key, choice=choice), self.assertRaisesRegex(ValueError, key):
+                    render.check_config({**CONFIG, key: choice})
+
     def test_unsafe_logo_or_link_is_refused(self):
         render.check_config(CONFIG)
         for change in ({"logo": "../README.md"}, {"logo": "missing.png"}, {"url": "javascript:alert(1)"}):

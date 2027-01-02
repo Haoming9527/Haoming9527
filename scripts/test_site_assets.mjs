@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
 import { API, OWNER, RAW, REPO, SECTIONS, TABS, WRITABLE } from "../site/admin/js/config.js";
-import { commit, deleteBlocker, isDirty, load, problems } from "../site/admin/js/board.js";
+import { changedSections, commit, deleteBlocker, discard, isDirty, load, problems, profileBanner } from "../site/admin/js/board.js";
 import { state } from "../site/admin/js/state.js";
 
 const originalFetch = globalThis.fetch;
@@ -129,18 +129,70 @@ test("SVG light and dark wordmarks are saved together with the selected presenta
   assert(!server.files().has("assets/logos/collaboration.png"));
 });
 
-test("the dashboard cannot change the fixed header when editing the profile", async () => {
+test("editing other settings preserves the default banner and keeps uploads restricted to logos", async () => {
   const server = backend();
   await load();
-  assert(!TABS.some(([key]) => key === "banner"));
-  assert(!Object.hasOwn(SECTIONS, "banner"));
+  assert.deepEqual(profileBanner(state.config), { exchange: "nyse", style: "pixel" });
   assert(!WRITABLE.some(rule => rule.test("assets/banners/new.png")));
+  assert(!WRITABLE.some(rule => rule.test("assets/banners/nasdaq.svg")));
+  assert(!WRITABLE.some(rule => rule.test("assets/banners/nyse-banner.png")));
   state.config.projects[0].name = "New name";
   await commit();
   assert.equal(server.config().projects[0].name, "New name");
   assert(!Object.hasOwn(server.config(), "banner"));
+  assert(!Object.hasOwn(server.config(), "profile_banner"));
+  assert(!Object.hasOwn(server.config(), "profile_banner_style"));
   assert.deepEqual(server.writes().find(call => call.path.endsWith("/git/trees")).body.tree.map(item => item.path),
     ["profile.json"]);
+});
+
+test("exchange and style changes share one Banner section and can be discarded together", async () => {
+  backend();
+  await load();
+  assert(TABS.some(([key]) => key === "banner"));
+  assert.equal(SECTIONS.banner, "profile_banner");
+  state.config.profile_banner = "nyse";
+  state.config.profile_banner_style = "pixel";
+  assert.equal(isDirty(), false);
+  state.config.profile_banner_style = "original";
+  assert.deepEqual(changedSections(), ["Banner"]);
+  state.config.profile_banner = "nasdaq";
+  assert.deepEqual(changedSections(), ["Banner"]);
+  discard();
+  assert.deepEqual(profileBanner(state.config), { exchange: "nyse", style: "pixel" });
+  assert.equal(isDirty(), false);
+});
+
+test("all four banner combinations save and reload through profile.json alone", async () => {
+  const server = backend();
+  await load();
+  for (const [exchange, style] of [["nasdaq", "pixel"], ["nasdaq", "original"], ["nyse", "original"], ["nyse", "pixel"]]) {
+    state.config.profile_banner = exchange;
+    state.config.profile_banner_style = style;
+    assert.deepEqual(changedSections(), ["Banner"]);
+    await commit();
+    assert.equal(server.config().profile_banner, exchange);
+    assert.equal(server.config().profile_banner_style, style);
+    assert.deepEqual(profileBanner(state.config), { exchange, style });
+    assert.equal(isDirty(), false);
+  }
+  for (const call of server.writes().filter(call => call.path.endsWith("/git/trees"))) {
+    assert.deepEqual(call.body.tree.map(entry => entry.path), ["profile.json"]);
+  }
+});
+
+test("only built-in exchanges and styles can be saved", async () => {
+  const server = backend();
+  await load();
+  for (const value of ["https://example.com/custom.svg", "../other.svg", { file: "custom.png" }, null]) {
+    state.config.profile_banner = value;
+    await assert.rejects(commit(), /Choose NYSE or Nasdaq/);
+    discard();
+    state.config.profile_banner_style = value;
+    await assert.rejects(commit(), /Choose Pixel art or Original/);
+    discard();
+  }
+  assert.deepEqual(server.writes(), []);
 });
 
 test("removing all optional sections allows deletion of their unused logos", async () => {
