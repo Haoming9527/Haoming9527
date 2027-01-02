@@ -194,42 +194,24 @@ class PageTests(AssetFixtureTests):
         for page in (readme, *views.values()):
             top, _, board = page.partition("</p>")
             self.assertEqual(top, readme.partition("</p>")[0])
-            self.assertIn('<img src="BASE/assets/gen/nyse-light.svg" width="100%"', top)
-            self.assertIn('media="(max-width: 600px)" srcset="BASE/assets/gen/nyse-light-m.svg"', top)
-            self.assertIn('media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="BASE/assets/gen/nyse-dark-m.svg"', top)
-            self.assertIn('media="(prefers-color-scheme: dark)" srcset="BASE/assets/gen/nyse-dark.svg"', top)
-            self.assertNotRegex(top, r"<(?:a|pre|details)\b")
+            self.assertIn(f'<img src="{pages.NYSE_BANNER}"', top)
+            self.assertIn('width="100%"', top)
+            self.assertIn('alt="New York Stock Exchange on Broad Street"', top)
+            self.assertNotRegex(top, r'height=|<(?:a|source|pre|details)\b')
             self.assertIn('alt="Live tape"', board)
 
-    def test_banner_preserves_every_block_and_fits_the_viewbox(self):
-        files, _, _, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
-        rows = pages.NYSE_ART.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(len({len(row) for row in rows}), 1)
-        self.assertNotRegex("".join(rows), r"[^ A-Z█▀▄▌▐]")
-        name = "NEW YORK STOCK EXCHANGE"
-        inscription = " ".join(name)
-        self.assertIn(inscription, "".join(rows))
-        for theme in ("light", "dark"):
-            for variant in ("", "-m"):
-                with self.subTest(theme=theme, variant=variant):
-                    root = ElementTree.fromstring(files[f"nyse-{theme}{variant}.svg"])
-                    _, _, width, height = map(float, root.attrib["viewBox"].split())
-                    self.assertEqual((width, height), (846, 325.25))
-                    self.assertIsNone(root.find(".//{*}image"))
-                    lines = []
-                    for text in root.iter("{http://www.w3.org/2000/svg}text"):
-                        self.assertEqual(float(text.attrib["x"]), width / 2)
-                        self.assertLess(float(text.attrib["textLength"]), width)
-                        self.assertTrue(0 < float(text.attrib["y"]) < height)
-                        lines.append(text.text.replace("\u00a0", " "))
-                    if variant:
-                        self.assertEqual(lines, [name])
-                        paths = root.findall("{*}path")
-                        self.assertEqual(len(paths), len(rows))
-                        for row, path in zip(rows, paths):
-                            self.assertEqual(path.attrib["d"].count("M"), sum(c in "█▀▄▌▐" for c in row))
-                    else:
-                        self.assertEqual(lines, rows)
+    def test_banner_is_a_self_contained_scalable_vector_on_main(self):
+        prefix = "https://raw.githubusercontent.com/Haoming9527/Haoming9527/main/"
+        self.assertTrue(pages.NYSE_BANNER.startswith(prefix))
+        path = render.ROOT / pages.NYSE_BANNER.removeprefix(prefix)
+        root = ElementTree.parse(path).getroot()
+        self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+        width, height = int(root.attrib["width"]), int(root.attrib["height"])
+        self.assertEqual(root.attrib["viewBox"], f"0 0 {width} {height}")
+        self.assertEqual(width, 3 * height)
+        self.assertIsNotNone(root.find(".//{*}path"))
+        for tag in ("image", "script", "foreignObject", "text"):
+            self.assertIsNone(root.find(f".//{{*}}{tag}"))
 
     def test_live_candle_says_why_it_is_red_or_green(self):
         def live_title(code, commits):
