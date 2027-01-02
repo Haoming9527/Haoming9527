@@ -20,6 +20,7 @@ LIVE_BASE = f"https://raw.githubusercontent.com/{OWNER}/{OWNER}/market/"
 
 
 NYSE_ART = ROOT / "assets/banners/nyse.txt"
+NYSE_COMPACT = ROOT / "assets/banners/nyse-compact.txt"
 
 
 PROFILE_URL = f"https://github.com/{OWNER}"
@@ -62,6 +63,16 @@ def commit_search(username: str, first: date, last: date) -> str:
 
 def tab_url(code: str) -> str:
     return PROFILE_URL if code == DEFAULT_VIEW else VIEW_URL.format(code)
+
+
+def exchange_header() -> str:
+    """GitHub strips responsive text styles, so the small drawing opens inline."""
+    def drawing(path):
+        art = path.read_text(encoding="utf-8").rstrip("\n")
+        return f'<pre align="center" role="img" aria-label="New York Stock Exchange on Broad Street">{escape(art)}</pre>'
+
+    return (f'{drawing(NYSE_ART)}\n\n<details><summary>Phone view</summary>\n\n'
+            f'{drawing(NYSE_COMPACT)}\n\n</details>')
 
 
 def render_page(view: View, base: str, masthead: str) -> str:
@@ -130,8 +141,7 @@ def render_page(view: View, base: str, masthead: str) -> str:
 
 def build(data: dict, config: dict, base: str) -> tuple[dict[str, str], str, dict[str, str], list[str]]:
     market = Market(data, config)
-    art = NYSE_ART.read_text(encoding="utf-8").rstrip("\n")
-    masthead = f'<pre align="center" role="img" aria-label="New York Stock Exchange on Broad Street">{escape(art)}</pre>'
+    masthead = exchange_header()
     files: dict[str, str] = {}
 
     def emit(name, render):

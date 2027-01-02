@@ -191,17 +191,24 @@ class PageTests(AssetFixtureTests):
     def test_every_view_opens_with_the_same_text_only_exchange(self):
         _, readme, views, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
         art = pages.NYSE_ART.read_text(encoding="utf-8").rstrip("\n")
+        compact = pages.NYSE_COMPACT.read_text(encoding="utf-8").rstrip("\n")
         # Uneven rows or fallback fonts for Braille characters shift the columns.
-        self.assertEqual(len({len(row) for row in art.splitlines()}), 1)
-        self.assertNotRegex(art, r"[^ A-Z█▀▄▌▐\n]")
+        for drawing in (art, compact):
+            self.assertEqual(len({len(row) for row in drawing.splitlines()}), 1)
+            self.assertNotRegex(drawing, r"[^ A-Z█▀▄▌▐\n]")
+        self.assertLessEqual(max(map(len, compact.splitlines())), 31)
+        self.assertIn("NEW YORK STOCK EXCHANGE", compact)
         inscription = "   ".join(" ".join(word) for word in "NEW YORK STOCK EXCHANGE".split())
         self.assertIn(inscription, art)
         for page in (readme, *views.values()):
-            top, separator, board = page.partition("</pre>")
+            top, separator, board = page.partition("</details>")
             self.assertTrue(separator)
-            self.assertEqual(top, readme.partition("</pre>")[0])
-            self.assertIn(art, top)
-            self.assertNotRegex(top, r"<(?:picture|img|svg)\b")
+            self.assertEqual(top, readme.partition("</details>")[0])
+            wide, toggle, small = top.partition("<details><summary>Phone view</summary>")
+            self.assertTrue(toggle)
+            self.assertIn(art, wide)
+            self.assertIn(compact, small)
+            self.assertNotRegex(top, r"<(?:a|picture|img|svg)\b")
             self.assertIn('alt="Live tape"', board)
 
     def test_live_candle_says_why_it_is_red_or_green(self):
