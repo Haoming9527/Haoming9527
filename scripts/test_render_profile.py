@@ -190,11 +190,17 @@ class PageTests(AssetFixtureTests):
 
     def test_every_view_opens_with_the_same_text_only_exchange(self):
         _, readme, views, _ = render.build(snapshot(HISTORY), CONFIG, "BASE/")
+        art = pages.NYSE_ART.read_text(encoding="utf-8").rstrip("\n")
+        # Uneven rows or fallback fonts for Braille characters shift the columns.
+        self.assertEqual(len({len(row) for row in art.splitlines()}), 1)
+        self.assertNotRegex(art, r"[^ A-Z█▀▄▌▐\n]")
+        inscription = "   ".join(" ".join(word) for word in "NEW YORK STOCK EXCHANGE".split())
+        self.assertIn(inscription, art)
         for page in (readme, *views.values()):
             top, separator, board = page.partition("</pre>")
             self.assertTrue(separator)
             self.assertEqual(top, readme.partition("</pre>")[0])
-            self.assertIn("NEW YORK STOCK EXCHANGE", top)
+            self.assertIn(art, top)
             self.assertNotRegex(top, r"<(?:picture|img|svg)\b")
             self.assertIn('alt="Live tape"', board)
 
